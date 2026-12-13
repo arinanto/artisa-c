@@ -1,0 +1,20 @@
+# Data emission: a string datum referenced through its address.
+#
+# The name has dots in it on purpose. QBE hands the backend `.Lstr.1`, and
+# customasm reads a leading dot as a *nested* label and rejects a second dot,
+# so the emitter has to mangle it. If it ever stops doing that, this fails at
+# assembly time rather than returning the wrong byte.
+#
+# Returns 'h' * 256 + 'i', so both bytes of the literal are checked.
+data $.Lstr.1 = { b "hi", b 0 }
+
+export function w $f() {
+@start
+	%p =l copy $.Lstr.1
+	%c =w loadsb %p
+	%q =l add %p, 1
+	%d =w loadsb %q
+	%cc =w mul %c, 256
+	%r =w add %cc, %d
+	ret %r
+}

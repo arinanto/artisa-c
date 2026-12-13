@@ -5,9 +5,8 @@
 ; r29/r30/r31 read but never written.  None of them calls anything, so none
 ; needs to save LR.
 ;
-; Only what is needed to print a number for now.  `puts`, `strlen`, `memcpy`
-; and `memset` are just as easy but cannot be tested until a string literal or
-; a global can be emitted (QBE_HANDOFF.md 4.1), so they are not here yet.
+; Only what is needed to print.  `strlen`, `memcpy` and `memset` are just as
+; easy but nothing needs them yet.
 #include "artisa.ruleset.asm"
 
 ; int putchar(int c)
@@ -16,6 +15,24 @@
 putchar:
 	wmb  r10, [r30]
 	mov  r0, r10
+	rtl
+
+; int puts(const char *s)
+; Byte at a time, no buffering, and a newline at the end so the tests are one
+; line each.  This is the first routine that walks ROM data, so it is also the
+; first thing that exercises the emitter's data output end to end.
+puts:
+	mov  r1, r10
+.Lputs_loop:
+	rmb  r2, [r1]
+	jez  r2, .Lputs_done
+	wmb  r2, [r30]
+	addi r1, #1
+	jmp  .Lputs_loop
+.Lputs_done:
+	ldi  r2, #10            ; '\n'
+	wmb  r2, [r30]
+	zero r0
 	rtl
 
 ; void print_int(long v)

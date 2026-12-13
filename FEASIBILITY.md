@@ -57,7 +57,7 @@ These numbers drive every design decision, so they are worth knowing cold.
 | Memory operand | signed 12-bit byte count, ±2,048 | Frame slots and struct fields beyond ±2 KiB need a computed base |
 | Conditional jumps | signed 19-bit **words**, ±1 MiB | Fine for any realistic function |
 | Unconditional jumps | signed 24-bit **words**, ±32 MiB | Fine for the whole image |
-| Code/data address via `ldi #label` | 19-bit signed; `lpc rd, #(label - $)` is PC-relative (2.1.0) | The ≈256 KiB ceiling now applies per reference, not per image |
+| Code/data address via `ldi #label` | 19-bit signed; `lpc rd, #(label - $)` is PC-relative (2.1.0) | Both are limited to ±256 KiB. The compiler uses neither: `emitaddr` builds absolute `ldi`+`shli`+`addi` (3 words, all 64 MiB) because `lpc`'s field is *masked*, so a 256–512 KiB delta assembles into a wrong address. See `QBE_HANDOFF.md` §4 |
 | ROM | 64 MiB at tag `0x00`, immutable, executable | Code, string literals, read-only data |
 | RAM | 256 MiB at tag `0x01`, read/write/executable | Globals, stack, heap |
 | MMIO | tag `0x02`, slot 0 = stdout | First byte of any write prints a character |
@@ -70,7 +70,8 @@ These numbers drive every design decision, so they are worth knowing cold.
 Two facts that look like trivia but shape the design:
 
 - **A label is a ROM byte offset, i.e. an address with region tag 0.** So
-  `ldi rd, #msg` is a valid pointer — as long as `msg` is below 256 KiB.
+  `ldi rd, #msg` is a valid pointer — as long as `msg` is below 256 KiB, which
+  is why the compiler does not use it (see the table row above).
 - **A RAM address cannot be written as an immediate.** The tag byte `0x01` is
   above the 19-bit window, so the runtime builds `0x0100_…` with
   `ldi` + `shli #56` and keeps it in a register.
@@ -146,7 +147,7 @@ should be settled before milestone 2.
 
 | Region | Contents | Address |
 | ------ | -------- | ------- |
-| ROM | code, string literals, `const` data | tag `0x00`, labels are offsets, **keep image < 256 KiB** |
+| ROM | code, string literals, `const` data | tag `0x00`, labels are offsets |
 | RAM low | `.data` + `.bss` | tag `0x01`, offset `0x0001_0000` (64 KiB in) |
 | RAM high | stack, grows down | `r31` starts at `0x0100_0000_1000_0000` (one past RAM) |
 | RAM middle | future bump heap | between data end and stack |
@@ -157,6 +158,16 @@ A global at offset `k` is `[r29, #k]` while `k` fits the 12-bit memory window;
 past ±2,048 the compiler materialises `r29 + k` in a scratch register first.
 Stack and data collision is unchecked — the ISA has no guard, so neither does
 the runtime in v0.
+
+**Decided (13-12-2026): this layout, i.e. the hybrid data model** — read-only
+data in ROM, mutable data in RAM low. The ROM half is implemented: string
+literals assemble and run (`cproc-tests/hello.c`). The RAM half is not, and it
+is blocked on the frontend marking which data is mutable (`QBE_HANDOFF.md`
+§9.3). Two facts that shape it: **RAM boots zeroed** (`artvm/src/memory.rs`
+maps `vec![0; ram_size]`), so `.bss` needs no zeroing loop in crt0 — only a copy
+of initialised data; and the offset of a global is the label delta
+`sym - __data_start`, which the assembler computes, so the emitter needs no RAM
+layout at code-emission time.
 
 ### 5.2 Calling convention (proposed, not yet frozen)
 
@@ -263,8 +274,9 @@ A naive stack machine, in the spirit of chibicc:
 - No register allocator, no peephole pass, no optimisation in v0.
 
 This is deliberately dumb. It costs instructions (the cycle budget is 2³⁰ by
-default) and it costs **image bytes**, which is the real constraint: the 256 KiB
-ceiling is reachable by a large toy program before it is reachable by logic.
+default) and it costs **image bytes**, which is the real constraint — though no
+longer a hard 256 KiB one: addressing is absolute now, so an image can grow to
+all 64 MiB of ROM and the size shows up as code density, not as a ceiling.
 
 The two-address ISA adds one wrinkle: `add rd, rs` is `rd += rs`. When the
 destination is not already a source, emit a `mov` first; when it is, skip it.
@@ -284,9 +296,9 @@ ori  r0, #chunk
 
 That is 3 words for a full 32-bit constant (19 + 13 bits) and 7 for a full 64-bit
 one (4 chunks) — not the "20–30 instructions" this study first estimated, which
-predated `ori`. Wide literals are rare either way, and addresses never need the
-chain: a ROM label is `lpc rd, #(label - $)` (one word), and a RAM address is the
-`r29` base plus an offset.
+predated `ori`. Wide literals are rare either way, and addresses use a dedicated
+3-word form: `ldi #(sym>>8)`, `shli #8`, `addi #(sym&0xff)`, which reaches all
+64 MiB (`QBE_HANDOFF.md` §4). A RAM address is the `r29` base plus an offset.
 
 ### 6.3 Ordering comparison — the hole that `cmps` closed
 
@@ -370,7 +382,7 @@ x; }` must put `x` at offset 8.
 | - | ---- | -------- | --------------------- |
 | 1 | ~~Ordering comparison silently wrong at the sign boundary~~ | **closed** in 2.1.0 — `cmps` does `i64::cmp` in the VM | Was **high**, a miscompile rather than a crash. The nine-instruction workaround is still proven by `cmp_test.asm` |
 | 2 | Argument evaluation loses an earlier argument across a call | **high** | Evaluate onto the stack, pop into `r10`–`r15` at the call; test `f(g(1), h(2))` |
-| 3 | Image exceeds 256 KiB because every address is `ldi #label` | low — `lpc` landed in 2.1.0 | Use `lpc rd, #(label - $)` for every label reference; the ceiling is now per-reference (±256 KiB), not per image |
+| 3 | Image exceeds 256 KiB because every address is `ldi #label` | low — resolved | `lpc`/`ldi` are no longer used for addresses: `emitaddr` is absolute in 3 words and reaches 64 MiB, so image size is no longer capped (and `lpc` was never a safe alternative — its masked field turns a 256–512 KiB delta into a wrong address) |
 | 4 | Writable global placed in ROM by accident | medium | Labels are ROM; all mutable state goes through `r29` with an explicit RAM offset |
 | 5 | Misaligned 8-byte access from struct/array layout | medium | Natural alignment; never fold four `wmb` into one `wmd`; `char` arrays stay byte-only |
 | 6 | Frame offsets beyond ±2,048 | low-medium | Compute a base register for large frames; cap v0 frames and diagnose |
@@ -453,10 +465,11 @@ means rewriting code that depends on them.
    Two things that look relevant and are not: 32-bit halves `int` array and struct
    size, which does not matter at 256 MiB of RAM; and the 19-bit immediate costs
    extra words for a wide literal of *either* width (3 words for a full 32-bit
-   constant, ~7 for 64-bit), so it does not favour one. `lpc` already removed the
-   address case, which was the only structural one. Keep v0 test programs on
-   `long`/`long long` while the backend comes up, so isel is exercised on one width
-   first.
+   constant, ~7 for 64-bit), so it does not favour one. The address case is
+   settled separately and cheaply: absolute `ldi`+`shli`+`addi` in 3 words
+   covers 64 MiB and does not depend on the immediate window at all. Keep v0
+   test programs on `long`/`long long` while the backend comes up, so isel is
+   exercised on one width first.
 3. **Runtime in assembly or C.** crt0 must be assembly; `memcpy`/`strlen` are
    nicer in C but create a bootstrap dependency. My pick: **crt0 + helpers in
    assembly, libc in C once milestone 5 passes**.
@@ -481,8 +494,8 @@ means rewriting code that depends on them.
 - No object format, linker, relocations, or debug info.
 - No optimisation pass in v0.
 - No change to the VM or the ISA from the compiler side. A1–A3 landed in `artvm
-  2.1.0` before any backend code, so the backend may emit `cmp`/`cmps`,
-  `lpc rd, #(label - $)` and `andi`/`ori`/`xori` directly. It still must not
+  2.1.0` before any backend code, so the backend may emit `cmp`/`cmps`
+  and `andi`/`ori`/`xori` directly. It still must not
   require an ISA change that does not exist — fused compare-and-branch is the
   live example (`ISA_PROPOSAL.md` §7).
 - No hosted C: no OS, no threads, no files as `FILE*`, no `printf`.

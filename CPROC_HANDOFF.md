@@ -19,7 +19,7 @@ the runtime and the link step: `runtime/`, `alink.sh`.
 | `cproc/` branch | `artisa` at **`42d09ce` "Add artisa target"**, off upstream `main`; pushed to `origin/artisa` |
 | `cproc/` remotes | `origin` = `git@github.com:arinanto/cproc.git`, `upstream` = `https://git.sr.ht/~mcf/cproc` |
 | `cproc/` tree | clean; patch committed (`targ.c`, `driver.c`, `configure`; 33 lines added) |
-| `qbe/` | `artisa` at `23dafa2`, pushed: `-t artisa` emits assembly, 25/25 `qbe-tests/` pass |
+| `qbe/` | `artisa` at `bbf888f`: `-t artisa` emits assembly *and* data, 27/27 `qbe-tests/` pass |
 | cproc-side work | target entry + driver branch + `configure` case committed; runtime and link step written (§5) |
 
 **It already works for the easy half.** Feeding cproc's IL through the QBE
@@ -162,10 +162,13 @@ the first blocker for anything past arithmetic.
 
 There is a second half to it, and it is a design question rather than a
 translation: **labels are ROM offsets and ROM stores trap**, so a mutable
-global cannot be a label reference. `lpc rd, #(sym - $)` reaches read-only data
-anywhere in the image; a mutable global needs the `r29` data base plus an
-offset, with something placing and zeroing it. That also decides what crt0 has
-to copy. See `QBE_HANDOFF.md` §9.3.
+global cannot be a label reference. The decision is the hybrid
+(`QBE_HANDOFF.md` §9.3): read-only data stays in ROM and is reached absolutely
+— done, `qbe` `bbf888f` — while a mutable global needs the `r29` data base plus
+an offset, with something placing it and crt0 copying its initial value. That
+half is still open, and it needs cproc to say which data is mutable: QBE IL
+carries no such bit, and a store through a pointer is indistinguishable from a
+store to the symbol.
 
 ### 4.2 The duplicate `#include`
 
@@ -291,11 +294,12 @@ Each rung is testable on its own; the first two do not need the cproc patch.
 2. **`char` signedness** (`.signedchar`): **decided: 1**, like x86_64. The
    ISA has both `rmb` (zero-extend) and `rmbs` (sign-extend), so the choice is
    the frontend's alone and either works; 1 is what `int8_t` expects.
-3. **Data model**: read-only data in ROM via `lpc`, mutable data at the `r29`
-   base, or everything in RAM with a crt0 copy. Still open, and still the next
-   thing: it blocks string literals, `puts` and any program with a global.
-   crt0 already sets `r29` so the second option costs nothing extra there. See
-   `QBE_HANDOFF.md` §9.3.
+3. **Data model**: **decided: read-only data in ROM, mutable data at the `r29`
+   base.** The ROM half is done (string literals work; `cproc-tests/hello.c`
+   prints). The mutable half is next and is blocked on the frontend marking
+   which data is writable — see `QBE_HANDOFF.md` §9.3 for why the backend
+   cannot infer it. crt0 already sets `r29`, and RAM boots zeroed, so `.bss`
+   needs no zeroing loop; only the initialised-data copy.
 4. **Where the "linker" lives**: **decided: a standalone `alink.sh`**, the
    shape `qbe-tests/` uses. cproc's LINK stage expects object files to hand to
    a linker and there are none, so it is not a candidate; a Makefile target can
@@ -317,13 +321,14 @@ cd cproc && ./cproc -emit-qbe -o /tmp/x.il test/add-int-pointer.c \
   && diff -u test/add-int-pointer.qbe /tmp/x.il    # frontend OK
 ./runtests                                          # 196/196, the baseline
 cd ../qbe && ./qbe -t artisa /tmp/x.il              # the backend side
-cd ../qbe-tests && ./dt.py                          # 25/25 on the VM
+cd ../qbe-tests && ./dt.py                          # 27/27 on the VM
 ```
 
 End to end, the whole point of the tree:
 
 ```sh
 ./cproc-tests/build.sh count                        # 55
+./cproc-tests/build.sh hello                        # hello, ROM
 ```
 
 `cproc-tests/build.sh` is `cproc -S` → `alink.sh -r`, so it needs a `cproc`

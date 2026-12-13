@@ -15,14 +15,14 @@ Tests live in `qbe-tests/` (see its README).
 
 | Item | Value |
 | ---- | ----- |
-| `qbe/` branch | `artisa`, at `3effcdf`, off tag `v1.3` (`c081897`) |
+| `qbe/` branch | `artisa`, at `bbf888f`, off tag `v1.3` (`c081897`) |
 | `qbe/` working tree | clean, and a submodule of `../artisa-c/` |
 | `qbe/` remotes | `origin` = `git@github.com:arinanto/qbe.git`, `upstream` = `git://c9x.me/qbe.git` |
 | `cproc/` branch | `artisa` at `42d09ce` ("Add artisa target"), also a submodule of `../artisa-c/` |
-| Pushed | `qbe/artisa` at `3effcdf` (ABI, selection, emission, plus the return-copy fix) and `cproc/artisa` at `42d09ce` |
+| Pushed | `qbe/artisa` at `3effcdf` (ABI, selection, emission, return-copy fix); `bbf888f` (data emission, absolute addresses) is local |
 | Builds | clean, no warnings (`make` in `qbe/`) |
-| Generates | `qbe -t artisa` emits Assembly text that `artvm asm` accepts |
-| Tests | 25/25 in `qbe-tests/` (ladder rungs 1–5 plus 20 targeted cases) |
+| Generates | `qbe -t artisa` emits Assembly text that `artvm asm` accepts, data included |
+| Tests | 27/27 in `qbe-tests/` (ladder rungs 1–5 plus 22 targeted cases) |
 
 `qbe -h` still lists the target last:
 
@@ -132,15 +132,74 @@ discarded, which the emitter turns into nothing), as every other target does.
 Committed as `3effcdf`, "artisa: emit the call's return copy unconditionally".
 It was the last thing between cproc and a compiled program that prints.
 
+### Done 13-12-2026: data emission, and absolute ROM addresses
+
+A `data` block used to be a hard failure: `main.c` called the shared
+`emitdat()`, which writes GAS `.byte`/`.ascii`/`.quad`, and customasm rejects
+every one of them. So a string literal made the output unassemblable.
+
+`Target` now has an optional `emitdat`; `main.c` calls it when set, and
+`artisa_emitdat` (`artisa/emit.c`) writes the customasm form:
+
+| GAS | ArtISA |
+| --- | --- |
+| `.byte 1, 2` | `#d8 1, 2` |
+| `.ascii "hi"` | `#d "hi"` |
+| `.quad x+n` | `#d64 $le((x+n)`64)` |
+| `.balign 8` | `#align 64` (**bits**, not bytes) |
+
+Two things in there are not obvious. `$le` is needed because `#d32`/`#d64` are
+big-endian and the VM is little-endian, and the `` `N `` suffix is needed or
+customasm answers `expected integer with definite size`. And **symbol names
+must be mangled**: a leading dot is customasm's *nested* label syntax, which
+needs a parent symbol and permits exactly one dot, so `.Lstring.1` is two
+syntax errors. `symname()` maps `.` to `_` and nothing else, so the
+hand-written runtime's `print_int`, `putchar` and `__start` are unaffected.
+The mapping is not injective (`_Lstring_1` would collide), but a collision is
+a duplicate label, which customasm rejects — loud, not silent. Namespacing the
+per-translation-unit `.L` labels is still the real fix.
+
+**Addresses are now absolute, three words.** `emitaddr()` emits
+`ldi #(sym >> 8)`, `shli #8`, `addi #(sym & 0xff)`. A label is a ROM offset
+and the image loads at ROM offset 0, so no base register and no PC-relative
+window is involved, and `(64 MiB >> 8) = 262,143` is exactly the positive limit
+of the 19-bit immediate — the form covers the whole ROM by construction.
+
+`lpc` was one word, and this is the reason it is gone: its field is masked, not
+checked (`asm/artisa.ruleset.asm` line 594), so a delta of 256–320 KiB
+assembles and decodes as a *negative* — measured, `R1 = 0xFFFF_FFFF_FFFC_B008`
+for a 300 KiB delta, a wrong address with no diagnostic. Only above 512 KiB is
+it an assembly error. The emitter does not know the layout at the time it emits
+a reference (data can come before or after the code), and `#if` cannot branch
+on a forward label (`unresolved condition`), so there is no per-reference
+choice to make inside the assembler. Three words always, correct everywhere.
+Two consequences: reference-heavy code is ~2 words per address bigger than it
+used to be, and the old ceiling of a 256 KiB image (`ldi #label`) is gone.
+
+`qbe-tests/t_far.ssa` is the regression: a datum 300 KiB from the code, which
+neither `lpc` nor `ldi #label` could reach.
+
+One more alignment fix that data emission exposed: a function now starts with
+`#align 32`. A `data` block before the first function leaves the text position
+at an arbitrary byte, and `jlw` to a misaligned label truncates the word offset
+(`(11-0)/4 = 2`) and lands mid-word — an `IllegalInstruction` at run time.
+
 ### Still missing on the QBE side
-- **Data emission.** `main.c`'s `data()` calls the shared `emitdat()`, which
-  writes GAS `.byte`/`.ascii`/`.quad`. ArtISA needs `#d`/`#d8`/`#d64` instead,
-  so any `.ssa` with a data section produces text customasm rejects. String
-  literals need this, and so do mutable globals — which also need a decision
-  about ROM versus the `r29` data area (labels are ROM; RAM needs a base+offset).
+- **Mutable data.** Everything is emitted into ROM, and a store to ROM traps
+  `BusFault`. So a mutable global compiles and then dies at run time, silently
+  as far as the build is concerned. That is the next unit (the RAM half of the
+  hybrid data model, §9.3): `r29`-relative addressing, and a startup copy from
+  a ROM init image. It needs a decision the backend cannot make for itself —
+  QBE's IL does not say whether a datum is mutable, and a `store` to `$g` is
+  not distinguishable from a `store` through a pointer to `$g`. The frontend
+  has to mark it (cproc emits `section ".data"` vs `".rodata"`; the IL already
+  carries `section` and `Lnk.sec`, and `artisa_emitdat` dies on it today).
+- **Pointers to mutable data in a data block** (`char *p = &g;`). Under the
+  hybrid those cannot be a `#d64` constant — `&g` is `r29 + k`, a run-time
+  value — so they need a startup relocation list as well as the copy.
 - **The duplicate `#include`.** Every emitted file opens with one, and a
-  concatenation of two emitted files cannot assemble. `alink.sh` keeps exactly
-  one, at the top.
+  concatenation of two emitted files cannot assemble. `alink.sh` drops all but
+  the first.
 - **Multiple translation units.** QBE numbers its local labels per input file
   (`.L1`, `.L2`, …; cproc's output shows `.Lbb2`, `.Lbb3`, …), so a second `.ql`
   collides on its first branch. `alink.sh` reports the duplicates instead of
@@ -189,7 +248,7 @@ From `../artvm/MANUAL.md` and `asm/artisa.ruleset.asm`:
 | Two-address ALU | `add rd, rs` is `rd += rs`; `mov rd, rs` first when they differ |
 | Compare | `cmp` (u64) / `cmps` (i64) write −1/0/+1 into a *third* register |
 | Constant | `ldi rd, #imm19`; wider is `ldi`+`shli`+`ori`, chunked by 18 bits |
-| Label address | `lpc rd, #(label - $)` — one word, position independent |
+| Label address | `ldi #(label>>8)`, `shli #8`, `addi #(label&0xff)` — absolute, 3 words, all 64 MiB; see §4 for why not `lpc` |
 | Masks | `andi`/`ori`/`xori rd, #imm19`, sign-extended |
 | 32-bit extend | `sxtw rd` / `uxtw rd` — 2-word macros, same register only |
 | Load/store | `rmd`/`wmd` (8), `rmws`/`wmw` (4), `rmhs`/`wmh` (2), `rmbs`/`wmb` (1), `[base, #off12]` |
@@ -234,18 +293,37 @@ Not started. Known shape (`BACKENDS.md` §4):
 1. **Leaf prologue.** The emitter pushes LR in every function (two
    instructions per leaf). Always-push first, then measure — unchanged, and now
    measurable.
-2. **cproc `config.h`** — `configure` case (reproducible, forks a shell script)
-   vs a committed `config.artisa.h` template plus a copy step. Undecided;
-   needed before the cproc patch is committed.
-3. **Data: ROM or RAM.** Labels are ROM offsets, so `lpc`/`ldi` addresses a
-   literal or a `const` table; a mutable global needs the `r29` base plus an
-   offset, and something has to place and zero it. Both need a data emitter
-   (see §4). This decision shapes the linker and crt0.
+2. **cproc `config.h`** — **decided: a `configure` case**, and done (`cproc` at
+   `42d09ce`). The Makefile reconfigures only when `config.h` is missing, for
+   another target, or pointing at another qbe.
+3. **Data: ROM or RAM.** **Decided: the hybrid.** String literals, `const`
+   tables and anything else read-only stay in ROM as labels; mutable data goes
+   to the `r29` data area.
+
+   ROM half: done (§4). Reaching it does not depend on the 19-bit immediate any
+   more — addressing is absolute in three words, so all 64 MiB of ROM is
+   reachable and the image is no longer capped at 256 KiB.
+
+   RAM half, still open, and the reason it is not just codegen work: **the
+   backend cannot tell whether a datum is mutable.** QBE's IL has no mutability
+   bit, and a `store` to `$g` looks the same as a store through a pointer to
+   `$g`, so scanning the emitted code is unsound. cproc has to mark it —
+   `section ".data"` for anything not const-qualified or a string literal,
+   `".rodata"` otherwise. The IL and `Lnk.sec` already carry that, and
+   `artisa_emitdat` dies on a section today, so the marker is a two-line cproc
+   change plus the emitters on this side.
+
+   Placing RAM data needs no offsets at code-emission time: emit the init image
+   contiguously in ROM with a `__data_start` label, and a global at `k` is
+   `[r29, #(sym - __data_start)]`, the delta computed by the assembler. crt0
+   then copies `__data_start`..`__data_end` to `r29`. RAM boots zeroed
+   (`artvm/src/memory.rs`: `vec![0; ram_size]`), so `.bss` needs no zeroing loop
+   at all — only the copy, and only if there is initialised data.
 4. **Code size.** `w` arithmetic costs 3 words (mov + op + `sxtw`) and a
-   division of `w` 5–9. The image limit is 256 KiB and every address reference
-   is one `lpc`, so this is not urgent — but it is the number to watch, and the
-   first thing to attack (e.g. skipping `sxtw` when the value is only compared
-   or narrowed) if images get tight.
+   division of `w` 5–9. An address now costs 3 words instead of 1 `lpc`, which
+   is the price of reaching all of ROM; the number to watch, and the first
+   thing to attack (e.g. a `#d64` pointer pool read with `lpc`+`rmd`, 2 words,
+   if images ever care). Not urgent: the 256 KiB image ceiling is gone.
 
 ## 10. Reproduce the current state
 
@@ -253,7 +331,7 @@ Not started. Known shape (`BACKENDS.md` §4):
 cd qbe && make && ./qbe -h | tail -2          # artisa listed
 printf 'export function w $f() {\n@start\n\tret 42\n}\n' > /tmp/f.ssa
 ./qbe -t artisa /tmp/f.ssa                    # assembly text
-cd ../qbe-tests && ./dt.py                    # 25/25 against the host
+cd ../qbe-tests && ./dt.py                    # 27/27 against the host
 ./build.sh r1                                 # and on the VM: R0 = 0x2a
 ```
 

@@ -40,6 +40,9 @@ check: all
 	@out=`./cproc-tests/build.sh count`; \
 	if [ "$$out" = 55 ]; then echo "PASS count.c"; \
 	else echo "FAIL count.c: expected 55, got '$$out'"; exit 1; fi
+	@out=`./cproc-tests/build.sh hello`; \
+	if [ "$$out" = "hello, ROM" ]; then echo "PASS hello.c"; \
+	else echo "FAIL hello.c: expected 'hello, ROM', got '$$out'"; exit 1; fi
 
 clean:
 	cd $(QBE_DIR) && $(MAKE) clean

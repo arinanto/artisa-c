@@ -1,0 +1,17 @@
+# An address outside any immediate range: the datum lands 300 KiB into the
+# image, past ldi's 19-bit window. The emitter builds the address absolutely
+# (ldi/shli/addi), so distance from the code does not matter; `lpc` could not
+# have done this, and the old `ldi #label` form did not either.
+#
+# The padding is a data block so it lands before the code, which is the layout
+# that puts the reference and the literal furthest apart.
+data $pad = { z 300288 }
+
+export function w $f() {
+@start
+	%p =l copy $.Lfar.1
+	%c =w loadsb %p
+	ret %c
+}
+
+data $.Lfar.1 = { b "h", b 0 }

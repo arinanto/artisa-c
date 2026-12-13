@@ -1,0 +1,6 @@
+[submodule "qbe"]
+	path = qbe
+	url = https://github.com/arinanto/qbe
+[submodule "cproc"]
+	path = cproc
+	url = https://github.com/arinanto/cproc

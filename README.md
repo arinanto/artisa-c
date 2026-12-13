@@ -23,8 +23,10 @@ VM's own assembler.
 | `cproc-tests/` | end-to-end C programs, `build.sh NAME` |
 | `qbe-tests/` | QBE-level tests, differential against the host's amd64 backend |
 | `spike/` | early hand-written assembly sketches, kept as references |
-| `CPROC_HANDOFF.md` | the cproc side: state, the target patch, the ladder, open decisions |
+| `CPROC_HANDOFF.md` | the cproc side: state, the ladder, open decisions |
+| `CPROC_README.md` | reference: every ArtISA patch to cproc, and why — what a rebase needs |
 | `QBE_HANDOFF.md` | the QBE side: state, ISA notes, what the emitter does and does not do |
+| `QBE_README.md` | reference: the whole `artisa` backend, its decisions, and the designs it rejected |
 | `FEASIBILITY.md` | memory map, calling convention, the runtime plan |
 | `BACKENDS.md` | why cproc + QBE rather than anything else |
 | `ISA_PROPOSAL.md` | the ISA changes this toolchain needed |

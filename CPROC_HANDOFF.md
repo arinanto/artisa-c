@@ -4,7 +4,8 @@ Where the cproc half of the ArtISA toolchain stands, and what to do next in
 order. Written 12 December 2026, after the QBE backend started generating
 assembly.
 
-Companion documents, in this directory: `QBE_HANDOFF.md` (the QBE target: state,
+Companion documents, in this directory: `CPROC_README.md` (the patch, edit by
+edit, for a rebase), `QBE_HANDOFF.md` (the QBE target: state,
 decisions, ISA notes), `FEASIBILITY.md` (memory map, calling convention,
 runtime), `BACKENDS.md` (why cproc + QBE), `ISA_PROPOSAL.md`.
 Tests for the QBE side: `qbe-tests/`; end-to-end C programs: `cproc-tests/`;

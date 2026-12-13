@@ -5,8 +5,9 @@ Where the QBE backend stands, and what to do next in order. Written
 after ABI lowering, selection and emission landed and the verification ladder
 passes to rung 5.
 
-Companion documents: `ISA_PROPOSAL.md` (the ISA changes, landed), `BACKENDS.md`
-(why QBE + cproc), `FEASIBILITY.md` (the runtime, memory map and ABI).
+Companion documents: `QBE_README.md` (the backend itself, decision by
+decision), `ISA_PROPOSAL.md` (the ISA changes, landed), `BACKENDS.md` (why
+QBE + cproc), `FEASIBILITY.md` (the runtime, memory map and ABI).
 Tests live in `qbe-tests/` (see its README).
 
 ---
@@ -40,14 +41,18 @@ $ ./qbe -h | tail -2
 | `targ.c` | **Done.** `T_artisa`, `artisa_rsave[]` (r0–r15), `artisa_csave[]` (r16–r27), `RGLOB` = r28\|r29\|r30\|r31, three `MAKESURE`s. |
 | `abi.c` | **Done.** `retregs`/`argregs`/`memargs`, `selpar`/`selret`/`selcall`, `artisa_abi`. |
 | `isel.c` | **Done.** `fixarg` (constants materialised, slots, `w`→`l` widening), `selcmp`, slot assignment for constant `alloc`. |
-| `emit.c` | **Done.** Prologue/epilogue, frame, constant materialisation, memory operands, the two-address conversion, jumps. `artisa_emitfin` stays a deliberate no-op. |
+| `emit.c` | **Done.** Prologue/epilogue, frame, constant materialisation, memory operands, the two-address conversion, jumps, address materialisation, data emission; `artisa_emitfin` flushes the writable-data blob. |
 
 Changes outside `artisa/`:
 
 | File | Why |
 | ---- | --- |
 | `all.h` | `Target.ascmt[2][4]`: comment delimiters, because customasm has no `/* */`. |
-| `main.c` | `emitcom()` uses them; the default output is byte-identical to before. |
+| `all.h` | `Target.emitdat`: optional, so the artisa backend can emit customasm data directives instead of GAS. |
+| `main.c` | `emitcom()` uses `ascmt`; `data()` calls `T.emitdat` when set. Both default to the old path. |
+| `Makefile` | `ARTISAOBJ`, appended to `OBJ`. |
+
+`QBE_README.md` is the reference for all of it, decision by decision.
 
 ## 3. Decisions — frozen, and one correction
 

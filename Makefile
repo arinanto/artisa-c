@@ -49,6 +49,9 @@ check: all
 	@out=`./cproc-tests/build.sh ptrs | tr '\n' '|'`; \
 	if [ "$$out" = "42|ok|5|" ]; then echo "PASS ptrs.c"; \
 	else echo "FAIL ptrs.c: got '$$out'"; exit 1; fi
+	@out=`./cproc-tests/build.sh demo | tr '\n' '|'`; \
+	if [ "$$out" = "artisa speaks C|46 15|10 610 one|201|" ]; then echo "PASS demo.c"; \
+	else echo "FAIL demo.c: got '$$out'"; exit 1; fi
 
 clean:
 	cd $(QBE_DIR) && $(MAKE) clean

@@ -1,0 +1,52 @@
+# A comparison result used as a *value*, not as a branch condition.
+#
+# This is the case that hid a real bug: `reqz`/`rnez` are lowered to
+# `(x | -x) >> 63`, which leaves 0 or -1, and for years every test here only
+# branched on that -- where -1 and 1 are equally true, so nothing noticed. Store
+# it, add it or return it and the -1 (and, through `xori #1`, a -2) shows up.
+#
+# The operands go through a call so QBE cannot constant-fold the comparisons
+# away; the weighted sum makes every bit of every boolean observable.
+function w $id(w %x) {
+@start
+	ret %x
+}
+
+export function w $f() {
+@start
+	%p =w call $id(w 3)
+	%q =w call $id(w 4)
+	%a =w ceqw %p, %p
+	%b =w ceqw %p, %q
+	%c =w cnew %p, %q
+	%d =w csltw %p, %q
+	%e =w csgtw %p, %q
+	%g =w cslew %p, %q
+	%h =w cultw %q, %p
+	%i =w cugtw %q, %p
+	%j =w ceqw %p, 3
+	%k =w cnew %p, 3
+	%l =w ceqw %p, 0
+	# 1 + 2 + 4 + 8 + 16 + 32 + 64 + 128 + 256 + 512 + 1024
+	%s1 =w mul %b, 2
+	%s2 =w mul %c, 4
+	%s3 =w mul %d, 8
+	%s4 =w mul %e, 16
+	%s5 =w mul %g, 32
+	%s6 =w mul %h, 64
+	%s7 =w mul %i, 128
+	%s8 =w mul %j, 256
+	%s9 =w mul %k, 512
+	%s10 =w mul %l, 1024
+	%t1 =w add %a, %s1
+	%t2 =w add %t1, %s2
+	%t3 =w add %t2, %s3
+	%t4 =w add %t3, %s4
+	%t5 =w add %t4, %s5
+	%t6 =w add %t5, %s6
+	%t7 =w add %t6, %s7
+	%t8 =w add %t7, %s8
+	%t9 =w add %t8, %s9
+	%r =w add %t9, %s10
+	ret %r
+}

@@ -23,15 +23,14 @@ VM's own assembler.
 | `cproc-tests/` | end-to-end C programs, `build.sh NAME` |
 | `qbe-tests/` | QBE-level tests, differential against the host's amd64 backend |
 | `spike/` | early hand-written assembly sketches, kept as references |
-| `CPROC_HANDOFF.md` | the cproc side: state, the ladder, open decisions |
 | `CPROC_README.md` | reference: every ArtISA patch to cproc, and why — what a rebase needs |
-| `QBE_HANDOFF.md` | the QBE side: state, ISA notes, what the emitter does and does not do |
 | `QBE_README.md` | reference: the whole `artisa` backend, its decisions, and the designs it rejected |
+| `FUTURE.md` | living document: what works, what does not, what is next |
 | `FEASIBILITY.md` | memory map, calling convention, the runtime plan |
 | `BACKENDS.md` | why cproc + QBE rather than anything else |
 | `ISA_PROPOSAL.md` | the ISA changes this toolchain needed |
 
-The handoff documents are the ones to read first; they say which rung works and
+`FUTURE.md` is the one to read first; it says what works, what does not, and
 what is next.
 
 ## Build
@@ -105,8 +104,9 @@ unions by value, varargs, `alloca` and VLAs, more than six arguments, and
 multiple translation units — QBE numbers its local labels per input file, so two
 `.ql` files collide and `alink.sh` says so.
 
-Next: multiple translation units (namespacing the `.L` labels), then whatever
-the ladder needs — `CPROC_HANDOFF.md` §7 and `QBE_HANDOFF.md` §4.
+Next in line is multiple translation units, then a larger runtime; float
+support is on hold pending a rework of floating point in `artisa`/`artvm`.
+`FUTURE.md` is the list, kept current.
 
 ## Licenses
 

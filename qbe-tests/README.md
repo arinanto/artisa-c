@@ -40,4 +40,4 @@ expected values are never hand-written.
 `stub.asm` is the stand-in for crt0: it calls `f` and halts. `build.sh` and
 `dt.py` strip the compiler's `#include` before prepending their own, because
 customasm rejects a second bank definition — the real pipeline needs a linker
-step that does the same (handoff §4).
+step that does the same (README.md, `alink.sh`).

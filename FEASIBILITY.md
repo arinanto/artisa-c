@@ -57,7 +57,7 @@ These numbers drive every design decision, so they are worth knowing cold.
 | Memory operand | signed 12-bit byte count, ±2,048 | Frame slots and struct fields beyond ±2 KiB need a computed base |
 | Conditional jumps | signed 19-bit **words**, ±1 MiB | Fine for any realistic function |
 | Unconditional jumps | signed 24-bit **words**, ±32 MiB | Fine for the whole image |
-| Code/data address via `ldi #label` | 19-bit signed; `lpc rd, #(label - $)` is PC-relative (2.1.0) | Both are limited to ±256 KiB. The compiler uses neither: `emitaddr` builds absolute `ldi`+`shli`+`addi` (3 words, all 64 MiB) because `lpc`'s field is *masked*, so a 256–512 KiB delta assembles into a wrong address. See `QBE_HANDOFF.md` §4 |
+| Code/data address via `ldi #label` | 19-bit signed; `lpc rd, #(label - $)` is PC-relative (2.1.0) | Both are limited to ±256 KiB. The compiler uses neither: `emitaddr` builds absolute `ldi`+`shli`+`addi` (3 words, all 64 MiB) because `lpc`'s field is *masked*, so a 256–512 KiB delta assembles into a wrong address. See `QBE_README.md` §3.4 |
 | ROM | 64 MiB at tag `0x00`, immutable, executable | Code, string literals, read-only data |
 | RAM | 256 MiB at tag `0x01`, read/write/executable | Globals, stack, heap |
 | MMIO | tag `0x02`, slot 0 = stdout | First byte of any write prints a character |
@@ -166,7 +166,7 @@ computes, so the emitter needs no RAM layout at code-emission time; crt0 copies
 the one contiguous `.data` blob there with a word loop. **RAM boots zeroed**
 (`artvm/src/memory.rs` maps `vec![0; ram_size]`), so `.bss` needs no zeroing, and
 because `r29` is at a fixed address every `&datum` is a compile-time constant —
-no start-up relocations. `QBE_HANDOFF.md` §4 has the details, including why the
+no start-up relocations. `QBE_README.md` §3.6 has the details, including why the
 frontend has to mark what is writable.
 
 ### 5.2 Calling convention (proposed, not yet frozen)
@@ -298,7 +298,7 @@ That is 3 words for a full 32-bit constant (19 + 13 bits) and 7 for a full 64-bi
 one (4 chunks) — not the "20–30 instructions" this study first estimated, which
 predated `ori`. Wide literals are rare either way, and addresses use a dedicated
 3-word form: `ldi #(sym>>8)`, `shli #8`, `addi #(sym&0xff)`, which reaches all
-64 MiB (`QBE_HANDOFF.md` §4). A RAM address is the `r29` base plus an offset.
+64 MiB (`QBE_README.md` §3.4). A RAM address is the `r29` base plus an offset.
 
 ### 6.3 Ordering comparison — the hole that `cmps` closed
 

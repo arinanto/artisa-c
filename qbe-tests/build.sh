@@ -1,6 +1,7 @@
 #!/bin/sh
 # build.sh NAME  -- assemble NAME.ssa with the crt0 stub and run it on artvm.
-# The stub is the entry point; crt0 (handoff section 8) will replace it.
+# The stub is the entry point for these QBE-level tests; crt0 in
+# runtime/crt0.asm is what a linked C program gets.
 set -e
 here=$(dirname "$0")
 qbe=${QBE:-$here/../qbe/qbe}

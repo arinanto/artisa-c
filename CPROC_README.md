@@ -15,9 +15,8 @@ other targets emit byte-identical output.
 | Diff | **62 added lines, 1 removed, 6 files** |
 | Submodule of | `artisa-c/`, branch `artisa` |
 
-`CPROC_HANDOFF.md` is the state of the work and what is next (the ladder, what
-cproc can and cannot express yet); this file is the reference for **what was
-patched and why**, which is what a rebase needs.
+`FUTURE.md` is the state of the work and what is next; this file is the
+reference for **what was patched and why**, which is what a rebase needs.
 
 ## 1. The target entry (`targ.c`)
 

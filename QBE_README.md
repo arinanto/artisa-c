@@ -13,7 +13,7 @@ the other backends (`amd64/`, `arm64/`, `rv64/`), this one is the same shape.
 | Diff vs `v1.3` | 1567 added lines, 4 removed, 8 files — of which 1526 lines are `artisa/*` |
 | Submodule of | `artisa-c/`, branch `artisa` |
 
-`QBE_HANDOFF.md` is the state of the work and what is next; this file is the
+`FUTURE.md` is the state of the work and what is next; this file is the
 reference for **what was changed and why**, which is what a rebase or a bug hunt
 needs. `ISA_PROPOSAL.md` covers the ISA changes the backend depends on.
 

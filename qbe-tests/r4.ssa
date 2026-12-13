@@ -1,0 +1,11 @@
+function w $g(w %a, w %b) {
+@start
+	%c =w add %a, %b
+	ret %c
+}
+export function w $f() {
+@start
+	%r =w call $g(w 1, w 2)
+	%q =w add %r, 39
+	ret %q
+}

@@ -1,0 +1,25 @@
+export function w $f() {
+@start
+	%a =w csltw -1, 1
+	%b =w cultw -1, 1
+	%c =w cslew 1, 1
+	%d =w culew 1, 2
+	%e =w ceqw -1, -1
+	%g =w cnew 1, 2
+	%h =w csltw 5, -1
+	%i =w cultw 5, -1
+	%j =w add %a, %b
+	%k =w mul %j, 2
+	%l =w add %k, %c
+	%m =w mul %l, 2
+	%n =w add %m, %d
+	%o =w mul %n, 2
+	%p =w add %o, %e
+	%q =w mul %p, 2
+	%r =w add %q, %g
+	%s =w mul %r, 2
+	%t =w add %s, %h
+	%u =w mul %t, 2
+	%v =w add %u, %i
+	ret %v
+}

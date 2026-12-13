@@ -1,0 +1,102 @@
+export function l $f() {
+@start
+	%i =l copy 0
+	%a1 =l copy 0
+	%a2 =l copy 0
+	%a3 =l copy 0
+	%a4 =l copy 0
+	%a5 =l copy 0
+	%a6 =l copy 0
+	%a7 =l copy 0
+	%a8 =l copy 0
+	%a9 =l copy 0
+	%a10 =l copy 0
+	%a11 =l copy 0
+	%a12 =l copy 0
+	%a13 =l copy 0
+	%a14 =l copy 0
+	%a15 =l copy 0
+	%a16 =l copy 0
+	%a17 =l copy 0
+	%a18 =l copy 0
+	%a19 =l copy 0
+	%a20 =l copy 0
+	%a21 =l copy 0
+	%a22 =l copy 0
+	%a23 =l copy 0
+	%a24 =l copy 0
+	%a25 =l copy 0
+	%a26 =l copy 0
+	%a27 =l copy 0
+	%a28 =l copy 0
+	%a29 =l copy 0
+	%a30 =l copy 0
+@loop
+	%c =w cslel %i, 20
+	jnz %c, @body, @done
+@body
+	%a1 =l add %a1, %i
+	%a2 =l add %a2, %a1
+	%a3 =l add %a3, %a2
+	%a4 =l add %a4, %a3
+	%a5 =l add %a5, %a4
+	%a6 =l add %a6, %a5
+	%a7 =l add %a7, %a6
+	%a8 =l add %a8, %a7
+	%a9 =l add %a9, %a8
+	%a10 =l add %a10, %a9
+	%a11 =l add %a11, %a10
+	%a12 =l add %a12, %a11
+	%a13 =l add %a13, %a12
+	%a14 =l add %a14, %a13
+	%a15 =l add %a15, %a14
+	%a16 =l add %a16, %a15
+	%a17 =l add %a17, %a16
+	%a18 =l add %a18, %a17
+	%a19 =l add %a19, %a18
+	%a20 =l add %a20, %a19
+	%a21 =l add %a21, %a20
+	%a22 =l add %a22, %a21
+	%a23 =l add %a23, %a22
+	%a24 =l add %a24, %a23
+	%a25 =l add %a25, %a24
+	%a26 =l add %a26, %a25
+	%a27 =l add %a27, %a26
+	%a28 =l add %a28, %a27
+	%a29 =l add %a29, %a28
+	%a30 =l add %a30, %a29
+	%i =l add %i, 1
+	jmp @loop
+@done
+	%r =l add %a1, %i
+	%r =l add %r, %a2
+	%r =l add %r, %a3
+	%r =l add %r, %a4
+	%r =l add %r, %a5
+	%r =l add %r, %a6
+	%r =l add %r, %a7
+	%r =l add %r, %a8
+	%r =l add %r, %a9
+	%r =l add %r, %a10
+	%r =l add %r, %a11
+	%r =l add %r, %a12
+	%r =l add %r, %a13
+	%r =l add %r, %a14
+	%r =l add %r, %a15
+	%r =l add %r, %a16
+	%r =l add %r, %a17
+	%r =l add %r, %a18
+	%r =l add %r, %a19
+	%r =l add %r, %a20
+	%r =l add %r, %a21
+	%r =l add %r, %a22
+	%r =l add %r, %a23
+	%r =l add %r, %a24
+	%r =l add %r, %a25
+	%r =l add %r, %a26
+	%r =l add %r, %a27
+	%r =l add %r, %a28
+	%r =l add %r, %a29
+	%r =l add %r, %a30
+	ret %r
+}

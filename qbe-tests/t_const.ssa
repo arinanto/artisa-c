@@ -1,0 +1,9 @@
+export function l $f() {
+@start
+	%a =l copy 1311768467463790320
+	%b =l copy -1
+	%c =l add %a, %b
+	%d =l copy 262144
+	%e =l add %c, %d
+	ret %e
+}

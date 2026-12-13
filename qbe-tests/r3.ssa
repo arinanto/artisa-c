@@ -1,0 +1,8 @@
+export function w $f() {
+@start
+	%p =l alloc4 8
+	storel 42, %p
+	%x =l loadl %p
+	%y =w copy %x
+	ret %y
+}

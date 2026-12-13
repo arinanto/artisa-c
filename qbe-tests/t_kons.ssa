@@ -1,0 +1,54 @@
+function l $id(l %a) {
+@start
+	ret %a
+}
+export function l $f() {
+@start
+	%c =l call $id(l 0)
+	%s =l copy %c
+	%a0 =l add %c, 0
+	%s =l add %s, %a0
+	%a1 =l add %c, 1
+	%s =l add %s, %a1
+	%a2 =l add %c, -1
+	%s =l add %s, %a2
+	%a3 =l add %c, 262143
+	%s =l add %s, %a3
+	%a4 =l add %c, 262144
+	%s =l add %s, %a4
+	%a5 =l add %c, -262144
+	%s =l add %s, %a5
+	%a6 =l add %c, -262145
+	%s =l add %s, %a6
+	%a7 =l add %c, 262143
+	%s =l add %s, %a7
+	%a8 =l add %c, 262144
+	%s =l add %s, %a8
+	%a9 =l add %c, 524287
+	%s =l add %s, %a9
+	%a10 =l add %c, 2147483647
+	%s =l add %s, %a10
+	%a11 =l add %c, -2147483648
+	%s =l add %s, %a11
+	%a12 =l add %c, 4294967295
+	%s =l add %s, %a12
+	%a13 =l add %c, 4294967296
+	%s =l add %s, %a13
+	%a14 =l add %c, 1099511627776
+	%s =l add %s, %a14
+	%a15 =l add %c, 9007199254740999
+	%s =l add %s, %a15
+	%a16 =l add %c, -4611686018427387904
+	%s =l add %s, %a16
+	%a17 =l add %c, 81985529216486895
+	%s =l add %s, %a17
+	%a18 =l add %c, -81985529216486895
+	%s =l add %s, %a18
+	%a19 =l add %c, 9223372036854775807
+	%s =l add %s, %a19
+	%a20 =l add %c, -9223372036854775808
+	%s =l add %s, %a20
+	%a21 =l add %c, 5124095575370701
+	%s =l add %s, %a21
+	ret %s
+}

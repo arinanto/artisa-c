@@ -1,0 +1,13 @@
+export function w $f() {
+@start
+	%a =w div -100, 7
+	%b =w rem -100, 7
+	%c =w udiv 4294967295, 7
+	%d =w urem 4294967295, 7
+	%e =w udiv 3000000000, 1
+	%g =w add %a, %b
+	%h =w add %c, %d
+	%i =w add %g, %h
+	%j =w add %i, %e
+	ret %j
+}

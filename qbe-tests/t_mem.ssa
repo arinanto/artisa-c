@@ -1,0 +1,19 @@
+export function w $f() {
+@start
+	%A =l alloc8 16
+	storeb 255, %A
+	storeh 65535, %A
+	%x =w loadsb %A
+	%y =w loadub %A
+	%z =w loadsh %A
+	%q =w loaduh %A
+	%r =w add %x, %y
+	%s =w add %z, %q
+	%t =w add %r, %s
+	storew 1000, %A
+	%u =w loadsw %A
+	%v =w loaduw %A
+	%w1 =w add %u, %v
+	%w2 =w add %t, %w1
+	ret %w2
+}

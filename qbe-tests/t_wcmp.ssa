@@ -1,0 +1,26 @@
+function w $id(w %a) {
+@start
+	ret %a
+}
+export function w $f() {
+@start
+	%x =w call $id(w -1)
+	%a =w shr %x, 4
+	%b =w csltw %a, 0
+	%c =w sar %x, 4
+	%d =w csltw %c, 0
+	%e =w mul %b, 2
+	%g =w add %e, %d
+	%h =w shr %x, 28
+	%i =w sar %x, 28
+	%j =w add %h, %i
+	%k =w mul %j, 4
+	%l =w add %g, %k
+	%m =w mul %l, 2
+	%n =w shr %m, 1
+	%o =w csltw %n, 0
+	%p =w cultw %x, 1
+	%q =w add %o, %p
+	%r =w add %q, %m
+	ret %r
+}

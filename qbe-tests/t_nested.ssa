@@ -1,0 +1,19 @@
+function l $g(l %a) {
+@start
+	%b =l mul %a, 10
+	ret %b
+}
+function l $h(l %a) {
+@start
+	%b =l mul %a, 100
+	ret %b
+}
+export function l $f() {
+@start
+	%x =l call $g(l 1)
+	%y =l call $h(l 2)
+	%z =l add %x, %y
+	%w =l call $g(l %z)
+	%v =l add %w, %y
+	ret %v
+}

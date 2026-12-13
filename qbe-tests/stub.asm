@@ -1,0 +1,3 @@
+start:
+	jlw f
+	hlt

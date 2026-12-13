@@ -1,0 +1,17 @@
+export function l $f() {
+@start
+	%r =l call $fact(l 10)
+	ret %r
+}
+function l $fact(l %n) {
+@start
+	%c =w cslel %n, 1
+	jnz %c, @base, @rec
+@base
+	ret 1
+@rec
+	%m =l sub %n, 1
+	%r =l call $fact(l %m)
+	%p =l mul %n, %r
+	ret %p
+}

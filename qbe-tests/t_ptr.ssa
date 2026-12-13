@@ -1,0 +1,11 @@
+function l $g(l %a) {
+@start
+	%b =l add %a, 7
+	ret %b
+}
+export function l $f() {
+@start
+	%p =l copy $g
+	%q =l call %p(l 35)
+	ret %q
+}

@@ -1,0 +1,15 @@
+export function w $f() {
+@start
+	%p =l alloc8 8
+	storel 5, %p
+	%x =w loadw %p
+	%a =w sub 100, %x
+	%b =w sub %a, 95
+	%c =w mul %b, 42
+	%d =w mul %c, 1
+	%e =w div %d, 42
+	%g =w rem %e, 41
+	%h =w udiv %g, 1
+	%i =w urem %h, 7
+	ret %i
+}

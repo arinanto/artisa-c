@@ -1,0 +1,8 @@
+export function w $f() {
+@start
+	%a =w add 2147483647, 1
+	%b =w sub 0, %a
+	%c =w mul 100000, 100000
+	%d =w add %b, %c
+	ret %d
+}

@@ -1,0 +1,22 @@
+export function l $f() {
+@start
+	%a =l csltl -1, 1
+	%b =l cultl -1, 1
+	%c =l cslel 1, 1
+	%d =l culel 1, 2
+	%e =l ceql -1, -1
+	%g =l cnel 1, 2
+	%h =l csltl 9223372036854775807, -1
+	%i =l add %a, %b
+	%j =l mul %i, 2
+	%k =l add %j, %c
+	%l =l mul %k, 2
+	%m =l add %l, %d
+	%n =l mul %m, 2
+	%o =l add %n, %e
+	%p =l mul %o, 2
+	%q =l add %p, %g
+	%r =l mul %q, 2
+	%s =l add %r, %h
+	ret %s
+}

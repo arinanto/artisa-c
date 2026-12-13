@@ -1,0 +1,8 @@
+export function w $f() {
+@start
+	%a =w add 40, 2
+	%b =w sub %a, 1
+	%c =w add %b, 1
+	%d =w copy %c
+	ret %d
+}

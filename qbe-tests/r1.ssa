@@ -1,0 +1,4 @@
+export function w $f() {
+@start
+	ret 42
+}

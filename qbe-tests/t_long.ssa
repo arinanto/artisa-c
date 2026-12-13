@@ -1,0 +1,7 @@
+export function l $f() {
+@start
+	%a =l add 4294967296, 1
+	%b =l mul %a, 3
+	%c =l sub %b, 1000000000000
+	ret %c
+}

@@ -1,0 +1,14 @@
+function l $g(l %a, l %b, l %c, l %d, l %e, l %f) {
+@start
+	%x =l add %a, %b
+	%y =l add %c, %d
+	%z =l add %e, %f
+	%u =l add %x, %y
+	%v =l add %u, %z
+	ret %v
+}
+export function l $f() {
+@start
+	%r =l call $g(l 1, l 2, l 3, l 4, l 5, l 6)
+	ret %r
+}

@@ -1,0 +1,18 @@
+function l $g(l %a) {
+@start
+	%b =l add %a, 7
+	ret %b
+}
+function l $id(l %a) {
+@start
+	ret %a
+}
+export function l $f() {
+@start
+	%p =l alloc8 8
+	storel $g, %p
+	%q =l loadl %p
+	%r =l call $id(l %q)
+	%s =l call %r(l 35)
+	ret %s
+}

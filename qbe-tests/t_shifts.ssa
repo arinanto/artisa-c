@@ -1,0 +1,19 @@
+export function l $f() {
+@start
+	%p =l alloc8 8
+	storel 7, %p
+	%x =l loadl %p
+	%a =l shl %x, 40
+	%b =l shr %a, 39
+	%c =l sar %a, 39
+	%d =l add %b, %c
+	%e =l shl %x, 65
+	%g =l add %d, %e
+	%h =w copy 7
+	%i =w shl %h, 32
+	%j =w shr %i, 31
+	%k =w sar %i, 33
+	%m =w add %j, %k
+	%n =l extuw %m
+	ret %n
+}

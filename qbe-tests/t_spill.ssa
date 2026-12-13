@@ -1,0 +1,95 @@
+function l $id(l %a) {
+@start
+	ret %a
+}
+function l $g(l %a) {
+@start
+	%b =l add %a, 1
+	ret %b
+}
+export function l $f() {
+@start
+	%v =l call $id(l 3)
+	%a1 =l add %v, 1
+	%a2 =l add %a1, 2
+	%a3 =l add %a2, 3
+	%a4 =l add %a3, 4
+	%a5 =l add %a4, 5
+	%a6 =l add %a5, 6
+	%a7 =l add %a6, 7
+	%a8 =l add %a7, 8
+	%a9 =l add %a8, 9
+	%a10 =l add %a9, 10
+	%a11 =l add %a10, 11
+	%a12 =l add %a11, 12
+	%a13 =l add %a12, 13
+	%a14 =l add %a13, 14
+	%a15 =l add %a14, 15
+	%a16 =l add %a15, 16
+	%a17 =l add %a16, 17
+	%a18 =l add %a17, 18
+	%a19 =l add %a18, 19
+	%a20 =l add %a19, 20
+	%a21 =l add %a20, 21
+	%a22 =l add %a21, 22
+	%a23 =l add %a22, 23
+	%a24 =l add %a23, 24
+	%a25 =l add %a24, 25
+	%a26 =l add %a25, 26
+	%a27 =l add %a26, 27
+	%a28 =l add %a27, 28
+	%a29 =l add %a28, 29
+	%a30 =l add %a29, 30
+	%a31 =l add %a30, 31
+	%a32 =l add %a31, 32
+	%a33 =l add %a32, 33
+	%a34 =l add %a33, 34
+	%a35 =l add %a34, 35
+	%a36 =l add %a35, 36
+	%a37 =l add %a36, 37
+	%a38 =l add %a37, 38
+	%a39 =l add %a38, 39
+	%a40 =l add %a39, 40
+	%c =l call $g(l 1)
+	%s1 =l add %a40, %a1
+	%s2 =l add %s1, %a2
+	%s3 =l add %s2, %a3
+	%s4 =l add %s3, %a4
+	%s5 =l add %s4, %a5
+	%s6 =l add %s5, %a6
+	%s7 =l add %s6, %a7
+	%s8 =l add %s7, %a8
+	%s9 =l add %s8, %a9
+	%s10 =l add %s9, %a10
+	%s11 =l add %s10, %a11
+	%s12 =l add %s11, %a12
+	%s13 =l add %s12, %a13
+	%s14 =l add %s13, %a14
+	%s15 =l add %s14, %a15
+	%s16 =l add %s15, %a16
+	%s17 =l add %s16, %a17
+	%s18 =l add %s17, %a18
+	%s19 =l add %s18, %a19
+	%s20 =l add %s19, %a20
+	%s21 =l add %s20, %a21
+	%s22 =l add %s21, %a22
+	%s23 =l add %s22, %a23
+	%s24 =l add %s23, %a24
+	%s25 =l add %s24, %a25
+	%s26 =l add %s25, %a26
+	%s27 =l add %s26, %a27
+	%s28 =l add %s27, %a28
+	%s29 =l add %s28, %a29
+	%s30 =l add %s29, %a30
+	%s31 =l add %s30, %a31
+	%s32 =l add %s31, %a32
+	%s33 =l add %s32, %a33
+	%s34 =l add %s33, %a34
+	%s35 =l add %s34, %a35
+	%s36 =l add %s35, %a36
+	%s37 =l add %s36, %a37
+	%s38 =l add %s37, %a38
+	%s39 =l add %s38, %a39
+	%s40 =l add %s39, %a40
+	ret %s40
+}

@@ -23,7 +23,7 @@ Tests live in `qbe-tests/` (see its README).
 | Pushed | `qbe/artisa` at `bbf888f` (ABI, selection, emission, return-copy fix, data emission); `89c4e64` (RAM placement) is local |
 | Builds | clean, no warnings (`make` in `qbe/`) |
 | Generates | `qbe -t artisa` emits Assembly text that `artvm asm` accepts, data included |
-| Tests | 27/27 in `qbe-tests/` (ladder rungs 1–5 plus 22 targeted cases) |
+| Tests | 28/28 in `qbe-tests/` (ladder rungs 1–5 plus 23 targeted cases) |
 
 `qbe -h` still lists the target last:
 
@@ -136,6 +136,24 @@ copy is now emitted unconditionally into `i1->to` (`R` when the result is
 discarded, which the emitter turns into nothing), as every other target does.
 Committed as `3effcdf`, "artisa: emit the call's return copy unconditionally".
 It was the last thing between cproc and a compiled program that prints.
+
+### Fixed 13-12-2026: comparison results used as values
+
+Found by writing an ordinary C program (`cproc-tests/demo.c`): a `switch` on a
+computed value took the wrong arm. Two bugs in the `reqz`/`rnez` lowering, both
+invisible to every earlier test, which only ever *branches* on a comparison —
+and there `1`, `-1` and `-2` are equally true.
+
+1. The operand register was `to` whenever the source was not already there, so
+   the sequence began `zero to; sub to, to` — always 0, i.e. every `x == 0`
+   came out true. Correct: `a0` when the registers differ, `SRN` (copied) when
+   they do not.
+2. `shrsi #63` leaves 0 or `-1`, and `reqz` then applies `xori #1`, giving
+   `-2`. Since a caller may store, add or return the value, it is masked to
+   0/1 — `cnew` of equal operands used to yield `-2`.
+
+`qbe-tests/t_boolssa.ssa` is the regression: eleven comparisons summed with
+distinct weights, operands routed through a call so nothing folds.
 
 ### Done 13-12-2026: data emission, and absolute ROM addresses
 
@@ -368,7 +386,7 @@ Not started. Known shape (`BACKENDS.md` §4):
 cd qbe && make && ./qbe -h | tail -2          # artisa listed
 printf 'export function w $f() {\n@start\n\tret 42\n}\n' > /tmp/f.ssa
 ./qbe -t artisa /tmp/f.ssa                    # assembly text
-cd ../qbe-tests && ./dt.py                    # 27/27 against the host
+cd ../qbe-tests && ./dt.py                    # 28/28 against the host
 ./build.sh r1                                 # and on the VM: R0 = 0x2a
 ```
 

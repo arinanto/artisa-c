@@ -80,12 +80,13 @@ Three things, in rising order of integration:
 
 | Command | Covers |
 | ------- | ------ |
-| `cd qbe-tests && ./dt.py` | 27 QBE programs, ArtISA against the host |
+| `cd qbe-tests && ./dt.py` | 28 QBE programs, ArtISA against the host |
 | `cd cproc && ./runtests` | 196 frontend tests (target-independent; forces `-t x86_64-sysv`) |
 | `./cproc-tests/build.sh count` | cproc → QBE → crt0 → libc-min → VM, expecting `55` |
 | `./cproc-tests/build.sh hello` | the same, with a string literal, expecting `hello, ROM` |
 | `./cproc-tests/build.sh globals` | mutable globals in RAM: initialised, zeroed and `static` |
 | `./cproc-tests/build.sh ptrs` | pointers with static initialisers, into ROM and RAM |
+| `./cproc-tests/build.sh demo` | a sieve, recursion, a `switch`, a ROM string, globals |
 
 `ARTVM` overrides the VM path, `QBE` and `CPROC` override the binaries.
 

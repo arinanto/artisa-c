@@ -20,7 +20,7 @@ the runtime and the link step: `runtime/`, `alink.sh`.
 | `cproc/` branch | `artisa` at **`4f60af1`** (target, then sections), off upstream `main` (`d1c53dd`); `42d09ce` is pushed, `4f60af1` is local |
 | `cproc/` remotes | `origin` = `git@github.com:arinanto/cproc.git`, `upstream` = `https://git.sr.ht/~mcf/cproc` |
 | `cproc/` tree | clean; two patches, 62 lines in all (`configure`, `driver.c`, `targ.c`, `cc.h`, `decl.c`, `qbe.c`) |
-| `qbe/` | `artisa` at `89c4e64`: assembly, data, ROM and RAM placement; 27/27 `qbe-tests/` pass |
+| `qbe/` | `artisa` at `c57c64c`: assembly, data, ROM and RAM placement; 28/28 `qbe-tests/` pass |
 | cproc-side work | target entry + driver branch + `configure` case committed; runtime and link step written (§5) |
 
 **It already works for the easy half.** Feeding cproc's IL through the QBE
@@ -321,7 +321,7 @@ cd cproc && ./cproc -emit-qbe -o /tmp/x.il test/add-int-pointer.c \
   && diff -u test/add-int-pointer.qbe /tmp/x.il    # frontend OK
 ./runtests                                          # 196/196, the baseline
 cd ../qbe && ./qbe -t artisa /tmp/x.il              # the backend side
-cd ../qbe-tests && ./dt.py                          # 27/27 on the VM
+cd ../qbe-tests && ./dt.py                          # 28/28 on the VM
 ```
 
 End to end, the whole point of the tree:

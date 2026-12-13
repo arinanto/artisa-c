@@ -135,6 +135,24 @@ nothing else, which leaves the hand-written runtime (`print_int`, `putchar`,
 `__start`) untouched. The mapping is not injective; a collision is a duplicate
 label, which customasm rejects, so it fails loudly rather than aliasing.
 
+### 3.5a Booleans must be 0 or 1, and the operand must be a different register
+
+Two traps live in the `reqz`/`rnez` lowering, both found by running a real C
+program (`cproc-tests/demo.c`) rather than by the test suite:
+
+- **The source register cannot be the destination.** The idiom is
+  `zero t; sub t, x; or t, x; shrsi t, #63`, so `x` has to live outside `t`:
+  `a0` when the registers differ, `SRN` (copied) when they do not. Using `to`
+  in the differing case makes the sequence compute `to - to` — always 0, so
+  every comparison reads as "equal".
+- **The result must be masked.** `shrsi` leaves 0 or `-1`, and `reqz` then
+  applies `xori #1`, which turns `-1` into `-2`. A branch does not care, but a
+  caller that stores, adds or returns the value does — so the sequence ends in
+  `andi #1`.
+
+`qbe-tests/t_boolssa.ssa` covers both: eleven comparison results combined into a
+weighted sum.
+
 ### 3.6 Writable data: the `.ram` suffix, and the buffered blob
 
 Read-only data stays in ROM. Writable data has to live in RAM, reached as
@@ -238,8 +256,8 @@ cd ../qbe-tests && ./dt.py
 
 `qbe-tests/` is a differential ladder: each `*.ssa` is compiled for ArtISA and
 for the host `amd64_sysv`, and the two results are compared, so the expected
-values are never hand-written. 27 tests, covering arithmetic, division,
-comparison, spills, recursion, symbol addresses, data emission and a datum
+values are never hand-written. 28 tests, covering arithmetic, division, comparison, comparison results
+*used as values*, spills, recursion, symbol addresses, data emission and a datum
 300 KiB into the image.
 
 ## 5. Maintaining the fork

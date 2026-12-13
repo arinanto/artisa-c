@@ -15,11 +15,11 @@ Tests live in `qbe-tests/` (see its README).
 
 | Item | Value |
 | ---- | ----- |
-| `qbe/` branch | `artisa`, at `bbf888f`, off tag `v1.3` (`c081897`) |
+| `qbe/` branch | `artisa`, at `89c4e64`, off tag `v1.3` (`c081897`) |
 | `qbe/` working tree | clean, and a submodule of `../artisa-c/` |
 | `qbe/` remotes | `origin` = `git@github.com:arinanto/qbe.git`, `upstream` = `git://c9x.me/qbe.git` |
-| `cproc/` branch | `artisa` at `42d09ce` ("Add artisa target"), also a submodule of `../artisa-c/` |
-| Pushed | `qbe/artisa` at `3effcdf` (ABI, selection, emission, return-copy fix); `bbf888f` (data emission, absolute addresses) is local |
+| `cproc/` branch | `artisa` at `4f60af1` (target + data sections), also a submodule of `../artisa-c/` |
+| Pushed | `qbe/artisa` at `bbf888f` (ABI, selection, emission, return-copy fix, data emission); `89c4e64` (RAM placement) is local |
 | Builds | clean, no warnings (`make` in `qbe/`) |
 | Generates | `qbe -t artisa` emits Assembly text that `artvm asm` accepts, data included |
 | Tests | 27/27 in `qbe-tests/` (ladder rungs 1–5 plus 22 targeted cases) |
@@ -184,19 +184,60 @@ One more alignment fix that data emission exposed: a function now starts with
 at an arbitrary byte, and `jlw` to a misaligned label truncates the word offset
 (`(11-0)/4 = 2`) and lands mid-word — an `IllegalInstruction` at run time.
 
+### Done 13-12-2026: writable data in RAM
+
+The hybrid data model is now complete: read-only data stays in ROM, writable
+data goes to the `r29` area, and a program like
+
+```c
+int g = 7;  int t;  static int s = 100;
+int *p = &g;
+```
+
+compiles and runs (`cproc-tests/globals.c`, `ptrs.c`).
+
+**The hard part was not codegen, it was information.** A datum's mutability is
+not in the IL, and — the bit that killed the obvious design — a reference is
+emitted *before* the datum's section is known. cproc writes
+`function $f { load $g }` and then `data $g = …`, so `emitaddr` had no way to
+tell whether `g` is a ROM label or a RAM offset. `#if` cannot decide it either
+(no forward labels), and inferring it from stores in the code is unsound
+(`&g` taken, written through a pointer).
+
+So the section name itself was made the channel, in two steps:
+
+| Where | What |
+| --- | --- |
+| cproc `mkglobal` | a writable object gets `VALUE_RAM`, which `emitname` renders as a `.ram` suffix: `$g.ram` |
+| cproc `emitdata` | `section ".data"` or `section ".rodata"` on each datum, from `d->qual & QUALCONST` |
+| cproc `stringdecl` | a string literal is marked const, so it lands in ROM instead of RAM |
+| qbe `isram()` | `emitaddr` checks the suffix and emits `mov rd, r29` + `addi rd, #(g - __data_start)` |
+| qbe `artisa_emitdat` | `.data` datums are buffered and flushed as one blob in `emitfin`, between `__data_start:` and `__data_end:` |
+| `runtime/crt0.asm` | copies `__data_start`..`__data_end` to `r29`, a word at a time |
+
+Four things fall out of that shape, all deliberate:
+
+- **The blob must be contiguous.** A datum's r29 offset is its distance from
+  `__data_start`, so a `.rodata` block interleaved in IL order would sit inside
+  that distance and shift every writable datum after it. Hence the buffering,
+  and hence `__data_start`/`__data_end` exist in every program, adjacent when
+  there is nothing to copy.
+- **No relocations.** crt0 puts `r29` at a fixed address, so `&g` is the
+  constant `0x0100_0000_0001_0000 + (g - __data_start)`, which is why
+  `int *p = &g;` is a plain `#d64` and needs no start-up fix-up list.
+- **`.bss` costs nothing.** RAM boots zeroed (`artvm/src/memory.rs`), so only
+  initialised data is copied.
+- **The offset is a 19-bit immediate**, so `emitfin` emits
+  `#assert (__data_end - __data_start) < 262144`. A 280 KB global array fails
+  the build with that line and nothing else — verified.
+
+The `.ram` suffix is the weak point, and it is a deliberate trade: symbol names
+in the `.ql` carry it, and a C identifier that equals a mangled `.ram` name
+would collide. That collision is a duplicate label, which customasm rejects,
+so it stays loud. Carrying the section on the symbol instead of the name needs
+a change to QBE's IL, which is not worth it yet.
+
 ### Still missing on the QBE side
-- **Mutable data.** Everything is emitted into ROM, and a store to ROM traps
-  `BusFault`. So a mutable global compiles and then dies at run time, silently
-  as far as the build is concerned. That is the next unit (the RAM half of the
-  hybrid data model, §9.3): `r29`-relative addressing, and a startup copy from
-  a ROM init image. It needs a decision the backend cannot make for itself —
-  QBE's IL does not say whether a datum is mutable, and a `store` to `$g` is
-  not distinguishable from a `store` through a pointer to `$g`. The frontend
-  has to mark it (cproc emits `section ".data"` vs `".rodata"`; the IL already
-  carries `section` and `Lnk.sec`, and `artisa_emitdat` dies on it today).
-- **Pointers to mutable data in a data block** (`char *p = &g;`). Under the
-  hybrid those cannot be a `#d64` constant — `&g` is `r29 + k`, a run-time
-  value — so they need a startup relocation list as well as the copy.
 - **The duplicate `#include`.** Every emitted file opens with one, and a
   concatenation of two emitted files cannot assemble. `alink.sh` drops all but
   the first.
@@ -294,31 +335,22 @@ Not started. Known shape (`BACKENDS.md` §4):
    instructions per leaf). Always-push first, then measure — unchanged, and now
    measurable.
 2. **cproc `config.h`** — **decided: a `configure` case**, and done (`cproc` at
-   `42d09ce`). The Makefile reconfigures only when `config.h` is missing, for
+   `4f60af1`). The Makefile reconfigures only when `config.h` is missing, for
    another target, or pointing at another qbe.
 3. **Data: ROM or RAM.** **Decided: the hybrid.** String literals, `const`
    tables and anything else read-only stay in ROM as labels; mutable data goes
    to the `r29` data area.
 
-   ROM half: done (§4). Reaching it does not depend on the 19-bit immediate any
-   more — addressing is absolute in three words, so all 64 MiB of ROM is
-   reachable and the image is no longer capped at 256 KiB.
+   **Both halves are done** (§4). ROM addresses are absolute in three words,
+   so all 64 MiB is reachable and the image is no longer capped at 256 KiB;
+   writable data is buffered into one blob and reached as
+   `r29 + (datum - __data_start)`, which crt0 sets up with a word copy.
 
-   RAM half, still open, and the reason it is not just codegen work: **the
-   backend cannot tell whether a datum is mutable.** QBE's IL has no mutability
-   bit, and a `store` to `$g` looks the same as a store through a pointer to
-   `$g`, so scanning the emitted code is unsound. cproc has to mark it —
-   `section ".data"` for anything not const-qualified or a string literal,
-   `".rodata"` otherwise. The IL and `Lnk.sec` already carry that, and
-   `artisa_emitdat` dies on a section today, so the marker is a two-line cproc
-   change plus the emitters on this side.
-
-   Placing RAM data needs no offsets at code-emission time: emit the init image
-   contiguously in ROM with a `__data_start` label, and a global at `k` is
-   `[r29, #(sym - __data_start)]`, the delta computed by the assembler. crt0
-   then copies `__data_start`..`__data_end` to `r29`. RAM boots zeroed
-   (`artvm/src/memory.rs`: `vec![0; ram_size]`), so `.bss` needs no zeroing loop
-   at all — only the copy, and only if there is initialised data.
+   The one thing this needed that is worth remembering: **the backend cannot
+   tell whether a datum is mutable at the point it emits a reference**, because
+   the IL puts `function $f { load $g }` before `data $g`. So cproc marks it and
+   the marker travels in the symbol name (`.ram`), with the section for
+   placement. Details in §4.
 4. **Code size.** `w` arithmetic costs 3 words (mov + op + `sxtw`) and a
    division of `w` 5–9. An address now costs 3 words instead of 1 `lpc`, which
    is the price of reaching all of ROM; the number to watch, and the first

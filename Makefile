@@ -43,6 +43,12 @@ check: all
 	@out=`./cproc-tests/build.sh hello`; \
 	if [ "$$out" = "hello, ROM" ]; then echo "PASS hello.c"; \
 	else echo "FAIL hello.c: expected 'hello, ROM', got '$$out'"; exit 1; fi
+	@out=`./cproc-tests/build.sh globals | tr '\n' '|'`; \
+	if [ "$$out" = "8|42|7|" ]; then echo "PASS globals.c"; \
+	else echo "FAIL globals.c: got '$$out'"; exit 1; fi
+	@out=`./cproc-tests/build.sh ptrs | tr '\n' '|'`; \
+	if [ "$$out" = "42|ok|5|" ]; then echo "PASS ptrs.c"; \
+	else echo "FAIL ptrs.c: got '$$out'"; exit 1; fi
 
 clean:
 	cd $(QBE_DIR) && $(MAKE) clean

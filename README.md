@@ -82,27 +82,28 @@ Three things, in rising order of integration:
 | `cd cproc && ./runtests` | 196 frontend tests (target-independent; forces `-t x86_64-sysv`) |
 | `./cproc-tests/build.sh count` | cproc → QBE → crt0 → libc-min → VM, expecting `55` |
 | `./cproc-tests/build.sh hello` | the same, with a string literal, expecting `hello, ROM` |
+| `./cproc-tests/build.sh globals` | mutable globals in RAM: initialised, zeroed and `static` |
+| `./cproc-tests/build.sh ptrs` | pointers with static initialisers, into ROM and RAM |
 
 `ARTVM` overrides the VM path, `QBE` and `CPROC` override the binaries.
 
 ## Status
 
 Works today: `int`, `char`, `long`, pointers, arrays, functions up to six
-arguments, recursion, loops, branches, string literals in read-only data,
-`putchar`, `puts`, `print_int` — any program without a *mutable* global.
-Addresses are absolute and reach all 64 MiB of ROM, so a large image is a
-density question, not a limit.
+arguments, recursion, loops, branches, string literals and `const` data in ROM,
+mutable globals in RAM (initialised, zero-initialised and `static`), pointers
+with static initialisers, `putchar`, `puts`, `print_int`. ROM addresses are
+absolute and reach all 64 MiB, so a large image is a density question, not a
+limit.
 
-Does not, each failing with a message rather than miscompiling: mutable globals
-(they would land in ROM, where a store traps — the RAM half of the data model is
-next), floats, structs or unions by value, varargs, `alloca` and VLAs, more than
-six arguments, and multiple translation units — QBE numbers its local labels per
-input file, so two `.ql` files collide and `alink.sh` says so.
+Does not, each failing with a message rather than miscompiling: more than
+256 KiB of writable data (`#assert` in the emitted assembly), floats, structs or
+unions by value, varargs, `alloca` and VLAs, more than six arguments, and
+multiple translation units — QBE numbers its local labels per input file, so two
+`.ql` files collide and `alink.sh` says so.
 
-Next is the mutable half of the data model: `r29`-relative globals plus a copy
-of initialised data in crt0. It needs cproc to mark which data is writable,
-because QBE's IL has no such bit. `CPROC_HANDOFF.md` §7.3 and `QBE_HANDOFF.md`
-§9.3.
+Next: multiple translation units (namespacing the `.L` labels), then whatever
+the ladder needs — `CPROC_HANDOFF.md` §7 and `QBE_HANDOFF.md` §4.
 
 ## Licenses
 

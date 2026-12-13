@@ -11,8 +11,11 @@
 ; here.  There is also no exit status: main's return value is left in r0, which
 ; is where the state dump shows it.
 ;
-; .bss zeroing and the copy of initialised globals belong here too, once the
-; data model (QBE_HANDOFF.md 9.3) decides what a global is.
+; .bss needs nothing: the VM maps RAM zeroed (artvm/src/memory.rs).  What is
+; left is the copy of initialised writable data, which the image holds at
+; __data_start and which the program expects at r29.  The emitter places it at
+; the end of the image, 8-byte padded, so this is a word loop; a program with
+; no writable data gets two adjacent labels and falls straight through.
 #include "artisa.ruleset.asm"
 
 __start:
@@ -21,5 +24,23 @@ __start:
 	addi r29, #0x10000      ; r29 = 0x0100_0000_0001_0000 (64 KiB into RAM)
 	ldi  r30, #2
 	shli r30, #56           ; r30 = 0x0200_0000_0000_0000 (stdout)
+
+	ldi  r1, #(__data_start >> 8)
+	shli r1, #8
+	addi r1, #(__data_start & 0xff)
+	ldi  r2, #(__data_end >> 8)
+	shli r2, #8
+	addi r2, #(__data_end & 0xff)
+	mov  r3, r29
+.Lcrt0_copy:
+	cmp  r4, r1, r2
+	jlz  r4, .Lcrt0_more
+	jmp  .Lcrt0_done
+.Lcrt0_more:
+	rmd  r5, [r1], #8        ; post-index: load, then r1 += 8
+	wmd  r5, [r3], #8
+	jmp  .Lcrt0_copy
+.Lcrt0_done:
+
 	jlw  main               ; LR = the address of the hlt below
 	hlt

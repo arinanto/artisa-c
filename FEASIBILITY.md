@@ -159,15 +159,15 @@ past ±2,048 the compiler materialises `r29 + k` in a scratch register first.
 Stack and data collision is unchecked — the ISA has no guard, so neither does
 the runtime in v0.
 
-**Decided (13-12-2026): this layout, i.e. the hybrid data model** — read-only
-data in ROM, mutable data in RAM low. The ROM half is implemented: string
-literals assemble and run (`cproc-tests/hello.c`). The RAM half is not, and it
-is blocked on the frontend marking which data is mutable (`QBE_HANDOFF.md`
-§9.3). Two facts that shape it: **RAM boots zeroed** (`artvm/src/memory.rs`
-maps `vec![0; ram_size]`), so `.bss` needs no zeroing loop in crt0 — only a copy
-of initialised data; and the offset of a global is the label delta
-`sym - __data_start`, which the assembler computes, so the emitter needs no RAM
-layout at code-emission time.
+**Decided and implemented (13-12-2026): this layout, i.e. the hybrid data
+model** — read-only data in ROM, mutable data in RAM low. A datum's offset
+from `r29` is the label delta `datum - __data_start`, which the assembler
+computes, so the emitter needs no RAM layout at code-emission time; crt0 copies
+the one contiguous `.data` blob there with a word loop. **RAM boots zeroed**
+(`artvm/src/memory.rs` maps `vec![0; ram_size]`), so `.bss` needs no zeroing, and
+because `r29` is at a fixed address every `&datum` is a compile-time constant —
+no start-up relocations. `QBE_HANDOFF.md` §4 has the details, including why the
+frontend has to mark what is writable.
 
 ### 5.2 Calling convention (proposed, not yet frozen)
 

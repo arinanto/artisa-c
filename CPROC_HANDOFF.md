@@ -16,10 +16,10 @@ the runtime and the link step: `runtime/`, `alink.sh`.
 
 | Item | Value |
 | ---- | ----- |
-| `cproc/` branch | `artisa` at **`42d09ce` "Add artisa target"**, off upstream `main`; pushed to `origin/artisa` |
+| `cproc/` branch | `artisa` at **`4f60af1`** (target, then sections), off upstream `main` (`d1c53dd`); `42d09ce` is pushed, `4f60af1` is local |
 | `cproc/` remotes | `origin` = `git@github.com:arinanto/cproc.git`, `upstream` = `https://git.sr.ht/~mcf/cproc` |
-| `cproc/` tree | clean; patch committed (`targ.c`, `driver.c`, `configure`; 33 lines added) |
-| `qbe/` | `artisa` at `bbf888f`: `-t artisa` emits assembly *and* data, 27/27 `qbe-tests/` pass |
+| `cproc/` tree | clean; two patches, 62 lines in all (`configure`, `driver.c`, `targ.c`, `cc.h`, `decl.c`, `qbe.c`) |
+| `qbe/` | `artisa` at `89c4e64`: assembly, data, ROM and RAM placement; 27/27 `qbe-tests/` pass |
 | cproc-side work | target entry + driver branch + `configure` case committed; runtime and link step written (§5) |
 
 **It already works for the easy half.** Feeding cproc's IL through the QBE
@@ -162,13 +162,12 @@ the first blocker for anything past arithmetic.
 
 There is a second half to it, and it is a design question rather than a
 translation: **labels are ROM offsets and ROM stores trap**, so a mutable
-global cannot be a label reference. The decision is the hybrid
-(`QBE_HANDOFF.md` §9.3): read-only data stays in ROM and is reached absolutely
-— done, `qbe` `bbf888f` — while a mutable global needs the `r29` data base plus
-an offset, with something placing it and crt0 copying its initial value. That
-half is still open, and it needs cproc to say which data is mutable: QBE IL
-carries no such bit, and a store through a pointer is indistinguishable from a
-store to the symbol.
+global cannot be a label reference. Both halves are now done (`QBE_HANDOFF.md`
+§4): read-only data stays in ROM and is reached absolutely; writable data is
+buffered into the `.data` blob, reached as `r29 + (datum - __data_start)`, and
+copied there by crt0. The frontend marks which is which with
+`section ".data"`/`".rodata"` and a `.ram` suffix on the symbol, because a
+reference is emitted before the datum's section is known.
 
 ### 4.2 The duplicate `#include`
 
@@ -295,11 +294,11 @@ Each rung is testable on its own; the first two do not need the cproc patch.
    ISA has both `rmb` (zero-extend) and `rmbs` (sign-extend), so the choice is
    the frontend's alone and either works; 1 is what `int8_t` expects.
 3. **Data model**: **decided: read-only data in ROM, mutable data at the `r29`
-   base.** The ROM half is done (string literals work; `cproc-tests/hello.c`
-   prints). The mutable half is next and is blocked on the frontend marking
-   which data is writable — see `QBE_HANDOFF.md` §9.3 for why the backend
-   cannot infer it. crt0 already sets `r29`, and RAM boots zeroed, so `.bss`
-   needs no zeroing loop; only the initialised-data copy.
+   base** — and both halves are implemented. ROM data is addressed absolutely;
+   writable data is one contiguous blob copied to `r29` by crt0 and reached as
+   `r29 + (datum - __data_start)`. cproc marks mutability (`section
+   ".data"`/`".rodata"` plus a `.ram` name suffix, since a reference precedes
+   the datum in the IL); see `QBE_HANDOFF.md` §4.
 4. **Where the "linker" lives**: **decided: a standalone `alink.sh`**, the
    shape `qbe-tests/` uses. cproc's LINK stage expects object files to hand to
    a linker and there are none, so it is not a candidate; a Makefile target can
@@ -337,4 +336,5 @@ configured for artisa and an `artvm` at `../artvm/target/release/artvm` (or
 not chosen by the program's name.
 
 Current git state of both trees is in `QBE_HANDOFF.md` §1; both sides are
-pushed (`qbe` `3effcdf`, `cproc` `42d09ce`, branch `artisa`).
+pushed (`qbe` `bbf888f`, `cproc` `42d09ce`, branch `artisa`); the RAM half of the
+data model is `qbe` `89c4e64` and `cproc` `4f60af1`, local.

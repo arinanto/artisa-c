@@ -463,7 +463,7 @@ means rewriting code that depends on them.
 4. **Comparison inline or as helper calls.** Inline is simpler to generate and
    debug; calls keep images smaller. My pick: **inline first**, measure, extract
    if size becomes the limit.
-5. **Where the compiler lives.** This folder (`artcompiler/`) as a sibling of
+5. **Where the compiler lives.** This folder (`artisa-c/`) as a sibling of
    `artvm/`, or inside `artvm/` as a workspace member. My pick: **stay
    siblings** — the VM is ground truth and should not be modified to make the
    compiler's life easier.

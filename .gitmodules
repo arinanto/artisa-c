@@ -1,6 +1,8 @@
 [submodule "qbe"]
 	path = qbe
 	url = https://github.com/arinanto/qbe
+	branch = artisa
 [submodule "cproc"]
 	path = cproc
 	url = https://github.com/arinanto/cproc
+	branch = artisa

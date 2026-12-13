@@ -1,0 +1,46 @@
+# Top-level convenience wrapper.  Each target is a thin shell over the thing it
+# names; nothing here is required to use the toolchain (see README.md).
+#
+#   make         build qbe, then cproc configured for artisa-unknown-elf
+#   make check   qbe tests, cproc tests, and count.c end to end on the VM
+#   make clean   clean both submodules (config.h/config.mk stay)
+
+QBE_DIR = qbe
+CPROC_DIR = cproc
+TARGET = artisa-unknown-elf
+
+# The VM is a sibling of this repository, not part of it.
+ARTVM ?= $(CURDIR)/../artvm/target/release/artvm
+export ARTVM
+
+.PHONY: all qbe cproc check clean
+
+all: cproc
+
+qbe:
+	$(MAKE) -C $(QBE_DIR)
+
+# cproc's config.h is gitignored, so a fresh submodule has none, and `make`
+# alone would generate one for the host target.  Reconfigure only when the one
+# there is missing, for another target, or pointing at another qbe -- that also
+# keeps a plain `make` from touching config.h and rebuilding driver.o.
+cproc: qbe
+	@grep -q 'target\[\][^"]*"$(TARGET)"' $(CPROC_DIR)/config.h 2>/dev/null && \
+	 grep -q '$(CURDIR)/$(QBE_DIR)/qbe' $(CPROC_DIR)/config.h 2>/dev/null || \
+	 (cd $(CPROC_DIR) && ./configure --target=$(TARGET) \
+		--with-qbe=$(CURDIR)/$(QBE_DIR)/qbe)
+	$(MAKE) -C $(CPROC_DIR)
+
+check: all
+	@echo "== qbe-tests"
+	@cd qbe-tests && ./dt.py
+	@echo "== cproc runtests"
+	@cd $(CPROC_DIR) && CCQBE=./cproc-qbe ./runtests
+	@echo "== cproc-tests/count"
+	@out=`./cproc-tests/build.sh count`; \
+	if [ "$$out" = 55 ]; then echo "PASS count.c"; \
+	else echo "FAIL count.c: expected 55, got '$$out'"; exit 1; fi
+
+clean:
+	cd $(QBE_DIR) && $(MAKE) clean
+	cd $(CPROC_DIR) && $(MAKE) clean

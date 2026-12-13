@@ -303,25 +303,33 @@ Each rung is testable on its own; the first two do not need the cproc patch.
 
 ## 8. Reproduce the current state
 
+From the repository root (`artisa-c/`, with `cproc/` and `qbe/` as submodules):
+
 ```sh
-cd cproc && make && ./cproc -emit-qbe -o /tmp/x.il test/add-int-pointer.c \
+make                                                # qbe, then cproc for artisa
+make check                                          # 25 + 196 + count.c = 55
+```
+
+Piece by piece:
+
+```sh
+cd cproc && ./cproc -emit-qbe -o /tmp/x.il test/add-int-pointer.c \
   && diff -u test/add-int-pointer.qbe /tmp/x.il    # frontend OK
-make check                                          # 196/196, the baseline
-cd ../qbe && make && ./qbe -t artisa /tmp/x.il     # the backend side
-cd ../qbe-tests && ./dt.py                         # 25/25 on the VM
+./runtests                                          # 196/196, the baseline
+cd ../qbe && ./qbe -t artisa /tmp/x.il              # the backend side
+cd ../qbe-tests && ./dt.py                          # 25/25 on the VM
 ```
 
 End to end, the whole point of the tree:
 
 ```sh
-cd cproc && ./configure --target=artisa-unknown-elf \
-  --with-qbe=$PWD/../qbe/qbe && make
-cd .. && ./cproc-tests/build.sh count               # 55
+./cproc-tests/build.sh count                        # 55
 ```
 
 `cproc-tests/build.sh` is `cproc -S` → `alink.sh -r`, so it needs a `cproc`
 configured for artisa and an `artvm` at `../artvm/target/release/artvm` (or
-`ARTVM=`).
+`ARTVM=`). The driver is `cproc/cproc`: the target is built in by `configure`,
+not chosen by the program's name.
 
 Current git state of both trees is in `QBE_HANDOFF.md` §1; both sides are
-pushed (`qbe` `23dafa2`, `cproc` `42d09ce`, branch `artisa`).
+pushed (`qbe` `3effcdf`, `cproc` `42d09ce`, branch `artisa`).

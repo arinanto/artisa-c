@@ -1,0 +1,107 @@
+# artisa-c
+
+A C toolchain for ArtISA, the VM in `../artvm/`.
+
+`cproc` (the C frontend) and `qbe` (the code generator) live here as
+submodules, both on their `artisa` branch. Everything else in this directory is
+the glue: the runtime the compiled code calls, the step that turns the
+generator's output into a bootable image, the tests, and the design notes.
+
+The compiler is a host program that emits ArtISA assembly as text. ArtISA has no
+object format and no linker; an image is one block of code, assembled by the
+VM's own assembler.
+
+## Layout
+
+| Path | What |
+| ---- | ---- |
+| `cproc/` | submodule — C frontend (`cproc-qbe`), emits QBE IL |
+| `qbe/` | submodule — code generator with an `artisa` backend, emits ArtISA asm |
+| `runtime/crt0.asm` | entry point: first word of the image, sets `r29` data base and `r30` stdout |
+| `runtime/libc-min.asm` | `putchar`, `print_int` |
+| `alink.sh` | the "link" step: crt0 + compiled `.ql` + libc-min, one `#include`, duplicate-label check, `-r` to run |
+| `cproc-tests/` | end-to-end C programs, `build.sh NAME` |
+| `qbe-tests/` | QBE-level tests, differential against the host's amd64 backend |
+| `spike/` | early hand-written assembly sketches, kept as references |
+| `CPROC_HANDOFF.md` | the cproc side: state, the target patch, the ladder, open decisions |
+| `QBE_HANDOFF.md` | the QBE side: state, ISA notes, what the emitter does and does not do |
+| `FEASIBILITY.md` | memory map, calling convention, the runtime plan |
+| `BACKENDS.md` | why cproc + QBE rather than anything else |
+| `ISA_PROPOSAL.md` | the ISA changes this toolchain needed |
+
+The handoff documents are the ones to read first; they say which rung works and
+what is next.
+
+## Build
+
+```sh
+git submodule update --init --recursive
+make
+```
+
+That builds `qbe/qbe`, then configures `cproc` for `artisa-unknown-elf` and
+builds `cproc/cproc`. By hand, the same thing:
+
+```sh
+make -C qbe
+cd cproc && ./configure --target=artisa-unknown-elf \
+	--with-qbe=/absolute/path/to/artisa-c/qbe/qbe && make
+```
+
+Two things are worth knowing. The driver is `cproc/cproc` — the target is
+compiled in by `configure`, not chosen by the program's name. And `--with-qbe`
+is required, because a stock QBE has no `artisa` target.
+
+`configure` writes `cproc/config.h` and `cproc/config.mk`, which are gitignored
+inside that submodule, so configuring for another target leaves the submodule
+clean.
+
+## Use
+
+```sh
+./cproc/cproc -S -o prog.ql prog.c     # cpp | cproc-qbe -t artisa | qbe -t artisa
+./alink.sh -o prog.asm prog.ql         # crt0 + prog + libc-min
+../artvm/target/release/artvm asm prog.asm --run
+
+./alink.sh -r prog.ql                  # both steps, program output only
+```
+
+`cproc-tests/build.sh NAME` does the compile and the run in one go.
+
+## Test
+
+```sh
+make check
+```
+
+Three things, in rising order of integration:
+
+| Command | Covers |
+| ------- | ------ |
+| `cd qbe-tests && ./dt.py` | 25 QBE programs, ArtISA against the host |
+| `cd cproc && ./runtests` | 196 frontend tests (target-independent; forces `-t x86_64-sysv`) |
+| `./cproc-tests/build.sh count` | cproc → QBE → crt0 → libc-min → VM, expecting `55` |
+
+`ARTVM` overrides the VM path, `QBE` and `CPROC` override the binaries.
+
+## Status
+
+Works today: `int`, `char`, `long`, pointers, arrays, functions up to six
+arguments, recursion, loops, branches, `putchar`, `print_int` — any program
+without a global variable or a string literal.
+
+Does not, each failing with a message rather than miscompiling: string literals
+and globals (no data emitter yet), floats, structs or unions by value,
+varargs, `alloca` and VLAs, more than six arguments, and multiple translation
+units — QBE numbers its local labels per input file, so two `.ql` files collide
+and `alink.sh` says so.
+
+Next is the data model: read-only data in ROM via `lpc`, mutable data at the
+`r29` base, or everything in RAM with a crt0 copy. `CPROC_HANDOFF.md` §7.3 and
+`QBE_HANDOFF.md` §9.3.
+
+## Licenses
+
+The root `LICENSE` (GPLv3) covers this repository's own files — the runtime,
+the link step, the tests and the documents. The submodules carry their own:
+`qbe/` is MIT, `cproc/` is ISC.

@@ -15,11 +15,11 @@ Tests live in `qbe-tests/` (see its README).
 
 | Item | Value |
 | ---- | ----- |
-| `qbe/` branch | `artisa`, at `23dafa2` (skeleton `a007645`), off tag `v1.3` (`c081897`) |
-| `qbe/` working tree | **dirty**: `artisa/abi.c` only — the discarded-result call fix (§4.4 of `CPROC_HANDOFF.md`), uncommitted |
+| `qbe/` branch | `artisa`, at `3effcdf`, off tag `v1.3` (`c081897`) |
+| `qbe/` working tree | clean, and a submodule of `../artisa-c/` |
 | `qbe/` remotes | `origin` = `git@github.com:arinanto/qbe.git`, `upstream` = `git://c9x.me/qbe.git` |
-| `cproc/` branch | `artisa` at `d1c53dd` (no tags published upstream), untouched |
-| Pushed | `qbe/artisa` at `23dafa2` (ABI, selection, emission). The `artisa/abi.c` fix above is not. |
+| `cproc/` branch | `artisa` at `42d09ce` ("Add artisa target"), also a submodule of `../artisa-c/` |
+| Pushed | `qbe/artisa` at `3effcdf` (ABI, selection, emission, plus the return-copy fix) and `cproc/artisa` at `42d09ce` |
 | Builds | clean, no warnings (`make` in `qbe/`) |
 | Generates | `qbe -t artisa` emits Assembly text that `artvm asm` accepts |
 | Tests | 25/25 in `qbe-tests/` (ladder rungs 1–5 plus 20 targeted cases) |
@@ -121,24 +121,30 @@ Rung 6 (`count(10)` prints `55`) needs the cproc side (§7) *and* the runtime
    strip duplicate `#include` lines (customasm rejects a second bank
    definition), check for duplicate symbols, then `artvm asm`.
 
+### Fixed 13-12-2026: a call whose result is discarded
+
+`selcall` in `artisa/abi.c` emitted the `copy ret, r0` only when the call's
+result was used. `spill.c` finds the live window for a call's argument
+registers in the register copies *after* the call, so without a copy r10–r15
+are never marked live and the assert at `spill.c:439` ("dead reg") fires. The
+copy is now emitted unconditionally into `i1->to` (`R` when the result is
+discarded, which the emitter turns into nothing), as every other target does.
+Committed as `3effcdf`, "artisa: emit the call's return copy unconditionally".
+It was the last thing between cproc and a compiled program that prints.
+
 ### Still missing on the QBE side
-
-- **Fixed 13-12-2026: a call whose result is discarded aborted in QBE**
-  (`spill.c:439 'dead reg'`). `artisa/abi.c`'s `selcall` emitted the
-  `copy ret, r0` only when the result was used; `spill.c` finds the live window
-  for a call's argument registers in the register copies after the call, so
-  without it r10–r15 are never marked live. The copy is now emitted
-  unconditionally into `i1->to` (`R` when discarded), as every other target
-  does. This was the last thing between cproc and a program that prints.
-
 - **Data emission.** `main.c`'s `data()` calls the shared `emitdat()`, which
   writes GAS `.byte`/`.ascii`/`.quad`. ArtISA needs `#d`/`#d8`/`#d64` instead,
   so any `.ssa` with a data section produces text customasm rejects. String
   literals need this, and so do mutable globals — which also need a decision
   about ROM versus the `r29` data area (labels are ROM; RAM needs a base+offset).
 - **The duplicate `#include`.** Every emitted file opens with one, and a
-  concatenation of two emitted files cannot assemble. The linker step must drop
-  all but one; `qbe-tests/build.sh` does exactly that today.
+  concatenation of two emitted files cannot assemble. `alink.sh` keeps exactly
+  one, at the top.
+- **Multiple translation units.** QBE numbers its local labels per input file
+  (`.L1`, `.L2`, …; cproc's output shows `.Lbb2`, `.Lbb3`, …), so a second `.ql`
+  collides on its first branch. `alink.sh` reports the duplicates instead of
+  letting customasm redefine silently; namespacing them is the real fix.
 - **`Osalloc`** (non-constant `alloc`, i.e. `alloca`/VLA) dies at emission.
   `fn->dynalloc` would need r31 restored from a frame pointer, which the
   current layout cannot do.

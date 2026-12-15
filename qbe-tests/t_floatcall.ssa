@@ -1,0 +1,69 @@
+# Double arguments and returns, mixed with integer arguments.
+#
+# The ABI gives doubles f10-f15 (independently of r10-r15) and returns them in
+# f0; callee-saved f16-f30 are exercised by keeping a double live across the
+# recursive call. Also covers a double phi, a frame slot, and unary negation
+# as a sign-bit flip.
+function d $mix(w %a, d %x, l %b, d %y) {
+@start
+	%i =d swtof %a
+	%j =d sltof %b
+	%t =d add %i, %x
+	%u =d add %j, %y
+	%v =d add %t, %u
+	ret %v
+}
+
+function d $pick(w %c, d %x, d %y) {
+@start
+	jnz %c, @t, @f
+@t
+	jmp @j
+@f
+	jmp @j
+@j
+	%r =d phi @t %x, @f %y
+	ret %r
+}
+
+function d $rec(l %n, d %acc) {
+@start
+	%c =w cslel %n, 0
+	jnz %c, @done, @more
+@done
+	ret %acc
+@more
+	%m =l sub %n, 1
+	%next =d add %acc, d_0.5
+	%r =d call $rec(l %m, d %next)
+	%keep =d add %acc, d_0.25
+	%sum =d add %r, %keep
+	%unused =d sub %sum, d_0.25
+	ret %unused
+}
+
+export function l $f() {
+@start
+	%a =l alloc8 8
+	%mixv =d call $mix(w 3, d d_1.5, l 4, d d_2.5)
+	%pickt =d call $pick(w 1, d d_2.0, d d_9.0)
+	%pickf =d call $pick(w 0, d d_2.0, d d_9.0)
+	%recv =d call $rec(l 4, d d_1.0)
+	storel 0, %a
+	%neg =d neg %mixv
+	stored %neg, %a
+	%back =d loadd %a
+	%i =l dtosi %mixv
+	%j =l dtosi %pickt
+	%k =l dtosi %pickf
+	%m =l dtosi %recv
+	%n =l dtosi %back
+	%r =l add %i, %j
+	%r =l mul %r, 10
+	%r =l add %r, %k
+	%r =l mul %r, 10
+	%r =l add %r, %m
+	%r =l mul %r, 10
+	%r =l add %r, %n
+	ret %r
+}

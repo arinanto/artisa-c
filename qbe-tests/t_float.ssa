@@ -1,0 +1,84 @@
+# Double-precision arithmetic, comparisons and conversions.
+#
+# ArtISA's f-bank is f64 only, so these are the operations C emits once
+# `float` is aliased to `double`: fadd/fsub/fmul/fdiv, the IEEE comparisons
+# (including the NaN cases), and the conversions between the two banks.
+# The result is a weighted sum of small integers and booleans so a single
+# host-vs-artisa diff catches a wrong sign, comparison or conversion.
+data $g = align 8 { d d_1.25 }
+
+function l $sconv(w %x) {
+@start
+	%d =d swtof %x
+	%r =w dtosi %d
+	%ok =w ceqw %x, %r
+	%o =l extuw %ok
+	ret %o
+}
+
+function l $uconv(w %x) {
+@start
+	%d =d uwtof %x
+	%r =w dtoui %d
+	%ok =w ceqw %x, %r
+	%o =l extuw %ok
+	ret %o
+}
+
+export function l $f() {
+@start
+	%a =d add d_1.5, d_2.25
+	%b =d mul %a, d_2.0
+	%c =d div %b, d_2.5
+	%d =d sub %c, d_4.5
+	%n =d neg %d
+	%i =l dtosi %d
+	%j =l dtosi %n
+	%p =l copy $g
+	%gv =d loadd %p
+	%gi =l dtosi %gv
+	%ui =l copy 4000000000
+	%ud =d ultof %ui
+	%ui2 =l dtoui %ud
+	%uok =l ceql %ui, %ui2
+	%sok =l call $sconv(w -7)
+	%wok =l call $uconv(w -1)
+	%z =d copy d_0.0
+	%nan =d div %z, %z
+	%eq =l ceqd %c, d_3.0
+	%ne =l cned %nan, %nan
+	%lt =l cltd %d, %z
+	%gt =l cgtd %n, %z
+	%le =l cled %c, d_3.0
+	%ge =l cged %c, d_3.0
+	%ord =l cod %a, %c
+	%unord =l cuod %nan, %c
+	%nlt =l cltd %nan, %z
+	%nge =l cged %nan, %z
+	%r =l add %i, %j
+	%r =l add %r, %gi
+	%r =l add %r, %uok
+	%r =l add %r, %sok
+	%r =l add %r, %wok
+	%r =l mul %r, 10
+	%r =l add %r, %eq
+	%r =l mul %r, 10
+	%r =l add %r, %ne
+	%r =l mul %r, 10
+	%r =l add %r, %lt
+	%r =l mul %r, 10
+	%r =l add %r, %gt
+	%r =l mul %r, 10
+	%r =l add %r, %le
+	%r =l mul %r, 10
+	%r =l add %r, %ge
+	%r =l mul %r, 10
+	%r =l add %r, %ord
+	%r =l mul %r, 10
+	%r =l add %r, %unord
+	%r =l mul %r, 10
+	%r =l add %r, %nlt
+	%r =l mul %r, 10
+	%r =l add %r, %nge
+	ret %r
+}

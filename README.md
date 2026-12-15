@@ -79,33 +79,36 @@ Three things, in rising order of integration:
 
 | Command | Covers |
 | ------- | ------ |
-| `cd qbe-tests && ./dt.py` | 28 QBE programs, ArtISA against the host |
+| `cd qbe-tests && ./dt.py` | 30 QBE programs, ArtISA against the host |
 | `cd cproc && ./runtests` | 196 frontend tests (target-independent; forces `-t x86_64-sysv`) |
 | `./cproc-tests/build.sh count` | cproc → QBE → crt0 → libc-min → VM, expecting `55` |
 | `./cproc-tests/build.sh hello` | the same, with a string literal, expecting `hello, ROM` |
 | `./cproc-tests/build.sh globals` | mutable globals in RAM: initialised, zeroed and `static` |
 | `./cproc-tests/build.sh ptrs` | pointers with static initialisers, into ROM and RAM |
 | `./cproc-tests/build.sh demo` | a sieve, recursion, a `switch`, a ROM string, globals |
+| `./cproc-tests/build.sh float` | `double` and aliased `float`: arithmetic, comparisons, conversions, globals, NaN and `-0.0` |
 
 `ARTVM` overrides the VM path, `QBE` and `CPROC` override the binaries.
 
 ## Status
 
-Works today: `int`, `char`, `long`, pointers, arrays, functions up to six
-arguments, recursion, loops, branches, string literals and `const` data in ROM,
-mutable globals in RAM (initialised, zero-initialised and `static`), pointers
-with static initialisers, `putchar`, `puts`, `print_int`. ROM addresses are
-absolute and reach all 64 MiB, so a large image is a density question, not a
-limit.
+Works today: `int`, `char`, `long`, `float`/`double`, pointers, arrays,
+functions up to six arguments, recursion, loops, branches, string literals and
+`const` data in ROM, mutable globals in RAM (initialised, zero-initialised and
+`static`), pointers with static initialisers, `putchar`, `puts`, `print_int`.
+ArtISA's float bank is f64 only, so C `float` is an alias of `double` (both are
+8 bytes and every operation is a QBE `d`). ROM addresses are absolute and reach
+all 64 MiB, so a large image is a density question, not a limit.
 
 Does not, each failing with a message rather than miscompiling: more than
-256 KiB of writable data (`#assert` in the emitted assembly), floats, structs or
-unions by value, varargs, `alloca` and VLAs, more than six arguments, and
-multiple translation units — QBE numbers its local labels per input file, so two
-`.ql` files collide and `alink.sh` says so.
+256 KiB of writable data (`#assert` in the emitted assembly), single-precision
+(`Ks`) operations in hand-written QBE IL (C has no separate `float` type),
+structs or unions by value, varargs, `alloca` and VLAs, more than six
+arguments, and multiple translation units — QBE numbers its local labels per
+input file, so two `.ql` files collide and `alink.sh` says so.
 
-Next in line is multiple translation units, then a larger runtime; float
-support is on hold pending a rework of floating point in `artisa`/`artvm`.
+Next in line is multiple translation units, then a larger runtime (including a
+float-printing helper, since the runtime still only prints integers).
 `FUTURE.md` is the list, kept current.
 
 ## Licenses

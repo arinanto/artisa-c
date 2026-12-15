@@ -3,16 +3,16 @@
 `cproc/` is upstream cproc plus one target. cproc already abstracts targets, so
 most of the work is a table entry: a `struct target`, a branch in the driver,
 and a case in `configure`. The second half — making data mutability visible to
-the backend — is the only part that touches shared code, and it is gated so the
-other targets emit byte-identical output.
+the backend and aliasing `float` to `double` — touches a few shared lines, all
+gated on target flags so the other targets emit byte-identical output.
 
 | | |
 | --- | --- |
 | Upstream | `https://git.sr.ht/~mcf/cproc` (mirrors on GitHub and Codeberg), ISC |
 | Base | upstream `master` at `d1c53dd` ("qbe: Use extern for globals with external linkage", 2026-06-02) |
 | Branch | `artisa` |
-| Tip | `4f60af1` |
-| Diff | **62 added lines, 1 removed, 6 files** |
+| Tip | `80a1deb` |
+| Diff | **71 added lines, 5 removed, 7 files** |
 | Submodule of | `artisa-c/`, branch `artisa` |
 
 `FUTURE.md` is the state of the work and what is next; this file is the
@@ -20,10 +20,11 @@ reference for **what was patched and why**, which is what a rebase needs.
 
 ## 1. The target entry (`targ.c`)
 
-`struct target` is four fields — `name`, `typevalist`, `typewchar`,
-`signedchar` — and `targinit()` **dereferences `typevalist` unconditionally**
-(`typeadjust(targ->typevalist, …)`), so it cannot be left null even though
-artisa has no variadics. A void pointer is the placeholder:
+`struct target` is upstream's small table entry — `name`, `typevalist`,
+`typewchar`, `signedchar` — plus two artisa-only flags, `sections` (§4) and
+`floatisdouble` (§5). `targinit()` **dereferences `typevalist`
+unconditionally** (`typeadjust(targ->typevalist, …)`), so it cannot be left
+null even though artisa has no variadics; a void pointer is the placeholder:
 
 ```c
 	{
@@ -36,6 +37,7 @@ artisa has no variadics. A void pointer is the placeholder:
 		.typewchar = &typeint,
 		.signedchar = 1,      /* like x86_64; int8_t expects it */
 		.sections = 1,        /* the second commit; see §4 */
+		.floatisdouble = 1,   /* f64 bank only; see §5 */
 	},
 ```
 
@@ -131,9 +133,31 @@ Testing `d->type->qual` would have put the mutable `p` in ROM and trapped the
 first `p = …`. String literals need their own rule because C types them `char[]`,
 not `const char[]` — hence `stringdecl`.
 
-## 5. What the patch deliberately does not do
+## 5. `float` is `double` (`target.floatisdouble`)
+
+ArtISA has an f64 bank and no f32 at all, so the backend has no `Ks` (QBE
+single-precision) emission path — it dies on `%s`/`Ks` rather than rounding
+silently. cproc therefore aliases C `float` to `double` when the target sets
+`floatisdouble`: three frontend sites consult the flag and return `typedouble`
+instead of `typefloat`.
+
+| Site | What changes on artisa |
+| ---- | ---------------------- |
+| `decl.c` `SPECFLOAT` | `float` declarations name `typedouble` (size/align 8) |
+| `expr.c` `f`-suffixed literal | `1.5f` gets type `typedouble` |
+| `expr.c` `__builtin_inff`/`__builtin_nanf` | result type is `typedouble` |
+
+Nothing downstream needs to know: `type->size` is 8, `qbetype()` returns `d`,
+casts between `float` and `double` disappear as identical types, and every
+float operation reaches QBE in class `d`. Other targets leave the flag off and
+keep their own 4-byte `float`; the 196 `runtests` golden files run forced to
+`-t x86_64-sysv`, so they fence the flag.
+
+## 6. What the patch deliberately does not do
 
 - No IL or ABI change, no new command-line options on the artisa path.
+- No single-precision type: `float` is aliased to `double`, so there is no f32
+  mode and `sizeof(float) == 8` on artisa by design.
 - No variadics: `typevalist` is a valid placeholder, and the backend rejects
   `%…` vararg instructions rather than mis-emitting.
 - `__attribute__((section("…")))` stays the *user's* to write (upstream's
@@ -142,7 +166,7 @@ not `const char[]` — hence `stringdecl`.
   `-t x86_64-sysv` on everything without a `+arch` suffix, so the 196 golden
   files are the fence around the gate.
 
-## 6. Upstream reality, and keeping the patch rebasable
+## 7. Upstream reality, and keeping the patch rebasable
 
 Checked 13-12-2026, because the earlier worry was "core changes make updates
 hard":
@@ -159,11 +183,14 @@ hard":
 So updating means rebasing onto `master`, and the risk is conflict drift, not
 version churn. What keeps that cheap:
 
-- **Two commits, not one.** `42d09ce` is the target (33 lines: `configure`,
+- **Small commits, not one.** `42d09ce` is the target (33 lines: `configure`,
   `driver.c`, `targ.c`); `4f60af1` is the sections work (29 lines: `cc.h`,
-  `decl.c`, `qbe.c`, `targ.c`). Either can be dropped without losing the other.
-- **Everything is gated on `targ->sections`**, so a conflicted hunk is small and
-  the semantics are "off unless the target asks".
+  `decl.c`, `qbe.c`, `targ.c`); `80a1deb` is the float alias (§5, 9 added and
+  4 changed lines across `cc.h`, `decl.c`, `expr.c`, `targ.c`). Any one can be
+  dropped without losing the others.
+- **Everything optional is gated on a target flag** (`targ->sections` or
+  `targ->floatisdouble`), so a conflicted hunk is small and the semantics are
+  "off unless the target asks".
 - **`targ.c` is upstream's own extension seam.** Upstream added an
   `x86_64-apple` target on 2026-04-25 (`1549c6dd`), by the same mechanism, so a
   new target is in-scope for them — which is also why this would be a
@@ -172,7 +199,7 @@ version churn. What keeps that cheap:
   and the declaration machinery). Those are where a rebase is most likely to
   hurt; the changes in them are 6 and 18 lines.
 
-## 7. Verifying
+## 8. Verifying
 
 ```sh
 cd cproc && ./configure --target=artisa-unknown-elf --with-qbe=$PWD/../qbe/qbe
@@ -184,10 +211,10 @@ make
 End to end (needs `artisa-c` and `artvm`):
 
 ```sh
-cd .. && make check        # 27 qbe-tests, 196 cproc tests, four C programs on the VM
+cd .. && make check        # 30 qbe-tests, 196 cproc tests, six C programs on the VM
 ```
 
-## 8. Licence
+## 9. Licence
 
 Upstream cproc is ISC; the patch carries the same licence as the rest of
 `cproc/`. The GPLv3 `LICENSE` at `artisa-c/` covers this repository's own files

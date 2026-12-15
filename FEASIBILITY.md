@@ -239,6 +239,14 @@ number.
   Do *not* put a scratch in `rglob`: that means "holds a value for the whole
   function", the opposite of a scratch's job.
 
+**Floating point landed later, on the f-bank `artvm` added.** It extends the
+same convention: doubles travel in `f10`–`f15` and return in `f0` (independently
+of the integer argument registers), `f0`–`f15` are caller-save, `f16`–`f30` are
+callee-save, and `f31` is the emitter's float scratch (outside QBE's 63-register
+window, which the 32 r-registers plus f0–f30 already exhaust). Only f64 exists,
+so cproc aliases C `float` to `double`. The details are in `QBE_README.md` §3.8
+and `CPROC_README.md` §5.
+
 Verified against QBE **`v1.3`** after checking the tree out at the tag: `all.h:47-54`
 declares `gpr0`, `ngpr`, `rglob`, `nrglob`, `rsave` and `nrsave[2]` exactly as used
 above, and `rv64/targ.c:25` sets `.rglob = RGLOB` with `.nrglob = 5`. There is no
@@ -365,9 +373,10 @@ arithmetic and bitwise operators, assignment operators, `++`/`--`, unary
 integer/pointer types, string literals, global and local variables, `char`
 buffers.
 
-**Out of v0 (each is a later milestone, not a redesign):** floats, `struct`/
-`union`, `switch`, function pointers, variadics, the preprocessor, initialised
-aggregates, `malloc`, more than six arguments, and `short`.
+**Out of v0 (each is a later milestone, not a redesign):** floats (later
+landed, see the f-bank note above), `struct`/`union`, `switch`, function
+pointers, variadics, the preprocessor, initialised aggregates, `malloc`, more
+than six arguments, and `short`.
 
 `struct` is the most likely early addition. It is cheap *if* the compiler
 enforces natural alignment: the VM traps on an 8-byte access at a non-8-aligned

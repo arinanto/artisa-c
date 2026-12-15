@@ -9,8 +9,8 @@ the other backends (`amd64/`, `arm64/`, `rv64/`), this one is the same shape.
 | --- | --- |
 | Upstream | `git://c9x.me/qbe.git`, MIT, released as tags (`v1.3` = `c081897`) |
 | Branch | `artisa`, forked from `v1.3` |
-| Tip | `89c4e64` |
-| Diff vs `v1.3` | 1567 added lines, 4 removed, 8 files — of which 1526 lines are `artisa/*` |
+| Tip | `97a40cf` |
+| Diff vs `v1.3` | 2051 added lines, 4 removed, 8 files — of which 2010 lines are `artisa/*` |
 | Submodule of | `artisa-c/`, branch `artisa` |
 
 `FUTURE.md` is the state of the work and what is next; this file is the
@@ -23,11 +23,11 @@ needs. `ISA_PROPOSAL.md` covers the ISA changes the backend depends on.
 
 | File | What |
 | ---- | ---- |
-| `all.h` | register enum (`R0`…`R31`), `NGPR` = 32, `NGPS` = 16, `NCSR` = 12, `RSCR` = r28, `R29`/`R30`/`R31` fixed-purpose, `MAKESURE`s tying the enum to `Tmp0` |
-| `targ.c` | `T_artisa`, `artisa_rsave[]` (r0–r15 caller-save), `artisa_csave[]` (r16–r27), `RGLOB` = r28\|r29\|r30\|r31 |
-| `abi.c` | argument and return lowering: `retregs`, `argregs`, `memargs`, `selpar`, `selret`, `selcall` |
-| `isel.c` | `fixarg` (constants into registers, slots, `w`→`l` widening), `selcmp`, frame slots for constant `alloc` |
-| `emit.c` | the whole assembly text: prologue/epilogue, frames, two-address conversion, constant materialisation, memory operands, address materialisation, data emission, `emitfin` |
+| `all.h` | register enum (`R0`…`R31` and `F0`…`F30`), `NGPR` = 32, `NFPR` = 31, caller/callee counts, `RSCR` = r28, `R29`/`R30`/`R31` fixed-purpose, `MAKESURE`s tying both banks to `Tmp0` |
+| `targ.c` | `T_artisa`, `artisa_rsave[]` (r0–r15 and f0–f15 caller-save), `artisa_csave[]` (r16–r27 and f16–f30 callee-save), `RGLOB` = r28\|r29\|r30\|r31 |
+| `abi.c` | argument and return lowering: `retregs`, `argregs`, `memargs`, `selpar`, `selret`, `selcall`; GP in r10–r15/r0, doubles in f10–f15/f0 |
+| `isel.c` | `fixarg` (constants into registers, slots, `w`→`l` widening, float constants), `selcmp` (integer), float comparisons left for `emit.c`, `Oneg` lowering for doubles, frame slots for constant `alloc` |
+| `emit.c` | the whole assembly text: prologue/epilogue, frames, two-address conversion for both banks, constant materialisation, memory operands, address materialisation, float ops/comparisons/conversions, data emission, `emitfin` |
 
 ### 1.2 Shared files touched, and why
 
@@ -64,8 +64,26 @@ and treats fixed-purpose registers as live for the whole function (`rglob`).
 `NGPR` = 32 so the allocatable range is `r0`…`r31` with `rsave` alone deciding
 caller- from callee-save; QBE's `ralloctry` refuses to hand out a register that
 is in `rglob`, which is how r28–r31 stay out of the allocator without a special
-case. `nfpr` = 0: **there is no floating-point support**, and `isel` rejects
-float classes by name rather than mis-emitting them.
+case.
+
+The float bank mirrors it, with one unavoidable exception:
+
+| Registers | Role |
+| --------- | ---- |
+| f0 | double return value |
+| f1–f9 | scratch, caller-saved |
+| f10–f15 | double arguments 1–6, independent of r10–r15 |
+| f16–f30 | callee-saved (15) |
+| f31 | **emitter float scratch** — outside the enum, never allocated |
+
+`NFPR` = 31, giving `fpr0 = F0` (enum value 33) through `F30` (value 63). The
+limit is QBE's register window, not the machine: register references start at
+1 and `Tmp0` = 64 is the first temporary, so only 63 register values fit under
+it. 32 integer + 31 float exhausts that; f31 keeps its hardware number as the
+float scratch instead of entering the allocator. `nrsave` is `{16, 16}` (GP,
+FP caller-save), and `artisa_csave[]` lists both banks' callee-saved registers
+for the prologue/epilogue. There are still at most six arguments total, so the
+old argument-limit boundary does not move.
 
 ## 3. ArtISA-specific emission decisions
 
@@ -239,13 +257,49 @@ Banks earn their keep the day `artvm` grows a loader for a segmented image: then
 `#size 0x4000000` (and an explicit `#addr 0`) on the `rom` bank, which would
 make "image overflows ROM" an assembly error.
 
-### 3.8 Not implemented, by construction
+### 3.8 Floating point: f64 only, no `Ks`, `fcmp` is not enough
+
+ArtISA's machine has 32 f64 registers and no f32, no float immediate, no
+negate, and compares `f64` with three 0/1-producing instructions. The backend
+therefore supports **only** QBE class `Kd`: `Ks`/`%s` dies by name in `isel`
+and `emit` rather than rounding silently. cproc's half of that decision is the
+`floatisdouble` target flag described in `CPROC_README.md`: C `float` is the
+same type as `double`, so no QBE `s` is ever produced from C.
+
+- **Arithmetic** is two-address in `fd` like the integer ALU: `fadd`/`fsub`/
+  `fmul`/`fdiv` with `fmov` staging, including a dying second operand held in
+  `f31` via `stage2f`.
+- **Comparisons** use `feq`/`flt`/`fle`, not `fcmp`: `fcmp` orders NaNs by
+  total_cmp, whereas C needs NaN-false IEEE predicates. `cned` is `feq` +
+  `xori #1`; `cgtd`/`cged` swap the operands of `flt`/`fle`; `cod`/`cuod`
+  AND/invert two self-`feq`s. The comparison op is kept through isel and
+  emitted directly in `emitins`, since it has no target opcode.
+- **Unary negation** is an exact sign-bit flip, lowered in isel to
+  `Ocast Kl` (fmbfr), `Oxor` with `INT64_MIN`, `Ocast Kd` (fmbrf); the
+  allocator supplies both GP temporaries. This preserves -0.0 and NaN bits.
+- **Conversions** map `fcld`/`fclsd` in, `fcdl`/`fcdls` out, `fmbrf`/`fmbfr`
+  for bit moves (`Ocast`). `uwtof` zero-extends its `w` operand with `uxtw`
+  before `fcld`; `dtosi`/`dtoui` with `w` result end in `sxtw` to restore the
+  backend's sign-extended `Kw` convention.
+- **Constants** have no float immediate: `ldcon` builds the 64-bit pattern in
+  the GP scratch with the usual 18-bit chunk ladder and moves it in with
+  `fmbrf`. Float data (`d` in QBE data blocks) is emitted as `#d64` bits like
+  ordinary integers, so ROM/RAM placement works unchanged.
+- **Loads and stores** use `rmf`/`wmf`; frame and spill slots are the same
+  8-byte slots as integers. Callee-saved f16–f30 are saved/restored with
+  `wmf`/`rmf` in the prologue/epilogue.
+- **ABI** puts doubles in `f10`–`f15`, returns them in `f0`, and keeps the
+  existing six-argument cap; `RCall` packs the GP and FP counts in separate
+  nibbles so `retregs`/`argregs` can mark both files live.
+
+### 3.9 Not implemented, by construction
 
 Each of these `die()`s with a message rather than mis-emitting: `Osalloc`
-(non-constant `alloc`), floating point, structs by value in arguments or
-returns, more than six arguments, `Oswap` with slot operands, aggregate copies
-(`Ocopy` with an `RMem` source), scaled memory operands (`RMem.index`), `common`
-or thread-local data, and sections other than `.data`/`.rodata`.
+(non-constant `alloc`), single-precision floating point (`Ks` in hand-written
+IL), structs by value in arguments or returns, more than six arguments,
+`Oswap` with slot operands, aggregate copies (`Ocopy` with an `RMem` source),
+scaled memory operands (`RMem.index`), `common` or thread-local data, and
+sections other than `.data`/`.rodata`.
 
 ## 4. Verifying a change
 
@@ -256,15 +310,17 @@ cd ../qbe-tests && ./dt.py
 
 `qbe-tests/` is a differential ladder: each `*.ssa` is compiled for ArtISA and
 for the host `amd64_sysv`, and the two results are compared, so the expected
-values are never hand-written. 28 tests, covering arithmetic, division, comparison, comparison results
-*used as values*, spills, recursion, symbol addresses, data emission and a datum
-300 KiB into the image.
+values are never hand-written. 30 tests, covering arithmetic, division,
+comparison, comparison results *used as values*, `f64` arithmetic/comparisons/
+conversions/calls, spills, recursion, symbol addresses, data emission and a
+datum 300 KiB into the image.
 
 ## 5. Maintaining the fork
 
 The base is tag `v1.3` (`c081897`). QBE *does* tag releases, sparsely; when one
-lands, rebase `artisa` onto it rather than merging, and keep the five commits
-separate so a bad one can be dropped:
+lands, rebase `artisa` onto it rather than merging, and keep the commits
+separate so a bad one can be dropped. The float work described in §3.8 is
+commit `97a40cf` on top of `7beb7b9` (all in `artisa/`).
 
 | Commit | Adds |
 | ------ | ---- |

@@ -75,8 +75,10 @@ of the upper half. Current facts, from `../artvm/MANUAL.md`:
 | `int` at 32 bits costs two words per op | `sxtw`/`uxtw` exist as ruleset macros and are only needed where bits 32–63 are observed — see §4, which is the corrected version of this row. |
 
 Still true, and still backend work: two-address ALU, single `LR`, 12-bit memory
-offsets, tagged pointers, no FP register file, no syscalls, no fused
-compare-and-branch (so a compared branch is two instructions, not one).
+offsets, tagged pointers, no syscalls, no fused compare-and-branch (so a compared
+branch is two instructions, not one). The FP row above is now historical:
+`artvm` 3 added the f-bank (f0–f31, f64 only), and the backend supports doubles
+with C `float` aliased to `double` — see `QBE_README.md` §3.8.
 
 ---
 

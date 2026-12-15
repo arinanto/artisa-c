@@ -5,8 +5,8 @@ end is appended to rather than rewritten. It replaces the two handoff files
 (`QBE_HANDOFF.md`, `CPROC_HANDOFF.md`), whose *reference* material now lives in
 `QBE_README.md` and `CPROC_README.md`, and whose *state* is below.
 
-**Snapshot: 13-12-2026.** `qbe` `c57c64c`, `cproc` `4f60af1`,
-`artisa-c` `4564d04`, working tree clean.
+**Snapshot: 15-12-2026.** `qbe` `97a40cf`, `cproc` `80a1deb`,
+`artisa-c` `ae80461` (this commit adds the float work), working tree clean.
 
 ## 1. What this is
 
@@ -25,6 +25,7 @@ and why, is in `QBE_README.md` and `CPROC_README.md`.
 | Capability | Proven by |
 | --- | --- |
 | `int`, `char`, `long`, arithmetic, `w`↔`l` conversions | `qbe-tests/t_int`…`t_kons`; `cproc-tests/count.c` |
+| Floating point (`f64` only; C `float` aliases `double`) | `qbe-tests/t_float`, `t_floatcall`; `cproc-tests/float.c` |
 | All operators, `?:`, `&&`/`\|\|`, `switch`, loops | `cproc-tests/demo.c` |
 | Comparisons used as values (`x = (a == b)`) | `qbe-tests/t_boolssa` |
 | Functions to 6 args, recursion, indirect calls | `qbe-tests/t_recur`, `t_six`, `t_ptr2` |
@@ -36,11 +37,12 @@ and why, is in `QBE_README.md` and `CPROC_README.md`.
 | Up to 256 KiB of writable data, copied to `r29` by crt0 | `demo.c`, `globals.c` |
 | Runtime: `putchar`, `puts`, `print_int` | all `cproc-tests/` |
 
-`make check` = **28/28** `qbe-tests` (differential against the host `amd64_sysv`
-backend), **196/196** cproc frontend tests, and five C programs on the VM.
+`make check` = **30/30** `qbe-tests` (differential against the host `amd64_sysv`
+backend), **196/196** cproc frontend tests, and six C programs on the VM.
 `cproc-tests/demo.c` was additionally diffed against the same file built with
 the host `cc`, which is how its output is known to be right rather than merely
-present.
+present; `float.c` matches the host except `sizeof(float)` (8 here, 4 there),
+which is the documented alias.
 
 Decisions already made, not to be re-litigated without a reason:
 
@@ -49,6 +51,8 @@ Decisions already made, not to be re-litigated without a reason:
 - The "linker" is **`alink.sh`**, not a cproc stage (there are no object files).
 - Data model is **hybrid**: read-only in ROM (absolute 3-word addressing),
   writable in RAM (`r29` + offset, one contiguous blob copied by crt0).
+- Floating point is **f64 only**: the machine has no f32, so cproc aliases C
+  `float` to `double` and the QBE backend rejects `Ks` by name.
 - stdio-style library work is deferred; the runtime is three routines.
 
 ## 3. What does not work, and how it fails
@@ -58,7 +62,7 @@ at a specific stage.
 
 | Gap | Fails how |
 | --- | --- |
-| Floating point | `die("artisa: floating point …")` at emission; the target has `nfpr = 0` |
+| Single precision (`Ks` / `%s`) in hand-written QBE IL | `die("artisa: single-precision floating point is not supported")`; C `float` is `double` |
 | Structs/unions by value in arguments or returns | `die` in `abi.c` (`selpar`/`selret`) |
 | Passing more than 6 arguments | `die` in `abi.c` |
 | Variadics | `die` on `%…` vararg instructions |
@@ -79,9 +83,10 @@ at a specific stage.
    blocks any program that is more than one file, and everything else here is
    easier to test once programs can be several files.*
 2. **Grow the runtime.** `strlen`, `memcpy`, `memset`, `strcmp`, `putstr` are a
-   few instructions each and are hand-written assembly. *Second because the C
+   few instructions each and are hand-written assembly. A float printer is the
+   other obvious gap now that the compiler has doubles. *Second because the C
    subset is already capable of writing non-trivial programs, and the library is
-   the limiting factor: three functions.*
+   the limiting factor: three integer-only functions.*
 3. **Structs and unions by value.** `abi.c` argument/return lowering plus
    aggregate copies in `emit.c`. *Third because most real C uses them, and the
    work is contained in two files.*
@@ -90,16 +95,10 @@ at a specific stage.
    the `#assert` already makes the boundary explicit.
 5. **Compile real code and fix what breaks.** The highest-yield activity so
    far: writing one ordinary program (`demo.c`) found two comparison bugs the
-   28-test differential suite could not, because it never used a comparison
-   result as a value. Pick a small upstream C program, compile it, diff against
-   the host.
-6. **Floats — ON HOLD.** Do not start. The ISA/VM side of floating point is
-   being reworked in `artisa` and `artvm` first. When that lands, the work here
-   is: `nfpr` and a float register file in `artisa/all.h`/`targ.c`, `isel` for
-   `Kf`/`Kd`, float arguments and returns in `abi.c`, and the emitter's float
-   operations. `emitins` currently `die`s on any float class, so nothing is
-   half-done.
-7. **Code density, if it ever matters.** `w` arithmetic is 3 words
+   then-28-test differential suite could not, because it never used a
+   comparison result as a value. Pick a small upstream C program, compile it,
+   diff against the host.
+6. **Code density, if it ever matters.** `w` arithmetic is 3 words
    (mov + op + `sxtw`), an address is 3 words, a leaf function still pushes LR.
    All measurable now; none urgent.
 
@@ -125,6 +124,9 @@ it applies in `QBE_README.md` §3, but they are worth one list:
   compile-time constant and there is no relocation machinery.
 - **Booleans must be masked to 0/1** and their operand must not be the
   destination register — the `reqz`/`rnez` bug that `t_boolssa` now guards.
+- **QBE has 63 register slots per target** (`Ref.val` 1..63; `Tmp0` = 64), so
+  after r0..r31 only f0..f30 fit. f31 is the emitter's float scratch, outside
+  the enum and never allocated; an f64-only target is at that ceiling.
 - **The `.ram` name suffix is a workaround**, not a design: it exists because
   QBE's IL emits a reference before the datum's section. A maintainer who finds
   it odd should read `QBE_README.md` §3.6 before replacing it.
@@ -133,7 +135,7 @@ it applies in `QBE_README.md` §3, but they are worth one list:
 
 ```sh
 make                     # qbe, then cproc configured for artisa-unknown-elf
-make check               # 28 qbe-tests + 196 cproc tests + 5 C programs
+make check               # 30 qbe-tests + 196 cproc tests + 6 C programs
 make clean               # both submodules; config.h/config.mk stay
 
 ./cproc-tests/build.sh NAME              # compile cproc-tests/NAME.c, link, run
@@ -165,3 +167,12 @@ for at `../artvm/target/release/artvm`. `make` reconfigures cproc only when
   two comparison bugs found by writing `demo.c` (`qbe c57c64c`). Added
   `QBE_README.md`, `CPROC_README.md`, `FUTURE.md`; the handoff files and the
   process notes they carried are folded into those.
+- **15-12-2026** — floating point, after `artvm` gained its f-bank. QBE's
+  `artisa` target now exposes f0–f30 (f31 stays the emitter scratch because 64
+  registers would not fit below `Tmp0` = 64), takes doubles in f10–f15 and
+  returns them in f0, and emits fadd/fsub/fmul/fdiv, IEEE `feq`/`flt`/`fle`
+  comparisons, int↔double conversions, `fmov`/`fmbrf`/`fmbfr`, `rmf`/`wmf`,
+  and callee-saved f16–f30; negation lowers to a GP sign-bit xor. cproc aliases
+  C `float` to `double` (`target.floatisdouble`) so it never emits QBE `s`.
+  Added `qbe-tests/t_float`, `t_floatcall` (30/30) and `cproc-tests/float.c`
+  (6 C programs); updated the docs. Landed as `qbe 97a40cf`, `cproc 80a1deb`.

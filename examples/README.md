@@ -16,6 +16,7 @@ Each one includes `../runtime/artisa.h` for the runtime declarations.
 | `malloc.c` | `malloc`, `free`, heap array | `385` |
 | `strings.c` | writable `char` buffer, pointer walks | `latem erab` |
 | `chacha20.c` | 32-bit unsigned arithmetic, rotations, arrays, ROM tables | RFC 8439 §2.3.2 keystream and §2.4.2 ciphertext, 12 hex lines |
+| `aes128.c` | byte-oriented AES-128, key expansion, S-box, GF arithmetic | FIPS 197 Appendix B key schedule + Appendix B/C.1 ciphertexts, 13 hex lines |
 | `rsa.c` | 32-bit-limb bignum, Montgomery multiplication, Miller-Rabin, sieve | RSA-2048 `PUBLIC`/`PRIVATE`/`STATS`; needs a larger budget |
 
 `rsa.c` generates a fresh random key and runs for billions of instructions, so

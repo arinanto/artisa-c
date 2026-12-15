@@ -18,7 +18,7 @@ VM's own assembler.
 | `cproc/` | submodule — C frontend (`cproc-qbe`), emits QBE IL |
 | `qbe/` | submodule — code generator with an `artisa` backend, emits ArtISA asm |
 | `runtime/crt0.asm` | entry point: first word of the image, sets `r29` data base and `r30` stdout |
-| `runtime/libc-min.asm` | `putchar`, `print_int` |
+| `runtime/libc-min.asm` | `putchar`, `puts`, `print_int` |
 | `alink.sh` | the "link" step: crt0 + compiled `.ql` + libc-min, one `#include`, duplicate-label check, `-r` to run |
 | `cproc-tests/` | end-to-end C programs, `build.sh NAME` |
 | `qbe-tests/` | QBE-level tests, differential against the host's amd64 backend |
@@ -75,7 +75,7 @@ clean.
 make check
 ```
 
-Three things, in rising order of integration:
+What `make check` runs, in rising order of integration:
 
 | Command | Covers |
 | ------- | ------ |

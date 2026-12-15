@@ -329,6 +329,7 @@ commit `97a40cf` on top of `7beb7b9` (all in `artisa/`).
 | `3effcdf` | the return copy a call emits even when its result is discarded (a `spill.c:439 "dead reg"` assert otherwise) |
 | `bbf888f` | data emission, absolute addresses, symbol mangling, alignment |
 | `89c4e64` | RAM placement, the `.ram` channel, the buffered blob |
+| `97a40cf` | floating point: f-bank, f64-only ABI, `Kd` arithmetic/comparisons/conversions |
 
 Conflict risk is concentrated in the three shared files — `all.h` (`Target` is
 edited by every upstream release that touches a backend interface), `main.c`

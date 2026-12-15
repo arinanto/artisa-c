@@ -1,7 +1,9 @@
 # ArtISA v2.1 — ISA changes for a C compiler backend
 
 Status: **P0 and P1 implemented** in `artvm 2.1.0` and recorded there as A1–A3 in
-`../artvm/FUTURE.md`; the VM-side items in §8 are not implemented. Written
+`../artvm/FUTURE.md`; the VM-side items in §8 are not implemented. Later,
+`artvm 3.0.0` added the f-bank (`f0`–`f31`, `f64` only), which the C toolchain
+now uses; see `../artvm/MANUAL.md` §6.6 and `QBE_README.md` §3.8. Written
 12-12-2026 against `artvm 2.0.1` and kept as the record of *why* these
 instructions look the way they do — four details changed on the way in, so read
 §0 before trusting any encoding below.

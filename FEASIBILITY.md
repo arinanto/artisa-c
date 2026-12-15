@@ -5,9 +5,10 @@ ArtISA; the frontend and optimiser now come from QBE + cproc
 (`BACKENDS.md` §7), so this document's ongoing value is the runtime, the memory
 map, the calling convention and the acceptance tests, not the parser.
 Verified against `artvm 2.0.1` on Saturday, 12 December 2026; the ISA has since
-moved to **`artvm 2.1.0`**, which landed the changes this study asked for. Rows
-and paragraphs marked 2.0.1 are the original analysis, kept as the reason the
-ISA looks the way it does now.
+moved to **`artvm 2.1.0`**, which landed the changes this study asked for, and
+then **`artvm 3.0.0`**, which added the f-bank (f0–f31, f64 only) the toolchain
+now uses. Rows and paragraphs marked 2.0.1 are the original analysis, kept as
+the reason the ISA looks the way it does now.
 Ground truth remains `../artvm/src/instruction.rs` (encoding) and
 `../artvm/src/cpu.rs` (behaviour); where this document disagrees with them, they win.
 
@@ -169,57 +170,62 @@ because `r29` is at a fixed address every `&datum` is a compile-time constant �
 no start-up relocations. `QBE_README.md` §3.6 has the details, including why the
 frontend has to mark what is writable.
 
-### 5.2 Calling convention (proposed, not yet frozen)
+### 5.2 Calling convention (implemented, frozen in `artisa/targ.c`)
 
-> With QBE + cproc chosen, this table becomes the `Target` struct in the `artisa`
-> target's `targ.c`, so freezing it is the first irreversible step of the backend
-> work. The register file is laid out to QBE's model: one contiguous allocatable
-> range from the bottom, with every fixed-purpose register at the top, outside it.
-> The stack, frame and argument rules are still untouched proposals, and `abi.c` is
-> where they get tested.
+Implemented (13-12-2026) by QBE's `artisa` target and cproc's target entry; the
+layout below is what `targ.c` actually sets. The register file is laid out to
+QBE's model: one contiguous allocatable range from the bottom, with every
+fixed-purpose register at the top and excluded by `rglob`. The float bank was
+added on 15-12-2026 (`artvm 3`): only f64 exists, so C `float` aliases `double`.
 
-| Item | Proposal |
-| ---- | -------- |
-| Value width | `long`/pointer = 64-bit; `int` = 32-bit in a 64-bit register, upper half unspecified (`sxtw`/`uxtw` where observed, §9.2); `char` = 8-bit |
-| Arguments | `r10`–`r15`, first six; **more than six is an error in v0** |
-| Return value | `r0` |
-| Caller-saved | `r0`–`r15` (expressions are dead across a call, or on the stack) |
-| Callee-saved | `r16`–`r28` — **13 registers** (the compiler saves what a function actually uses) |
-| Reserved | `r29` data base, `r30` stdout port, `r31` stack pointer — all above the allocatable range |
+| Item | Implemented |
+| ---- | ----------- |
+| Value width | `long`/pointer = 64-bit; `int` = 32-bit in a 64-bit register, sign-extended (`sxtw`/`uxtw` where observed, §9.2); `char` = 8-bit; `double`/`float` = 64-bit IEEE |
+| Arguments | integers `r10`–`r15`, doubles `f10`–`f15`, independent banks; **more than six total is an error** |
+| Return value | `r0`, or `f0` for a double |
+| Caller-saved | `r0`–`r15`, `f0`–`f15` |
+| Callee-saved | `r16`–`r27` (12), `f16`–`f30` (15) — the compiler saves what a function uses |
+| Reserved | `r28` integer scratch, `f31` float scratch, `r29` data base, `r30` stdout port, `r31` stack pointer |
 | Stack | `r31` points at the top occupied 8-byte slot, grows down, always 8-aligned |
 | Frame | `wlr [r31, #-8]!` on entry, locals below, `rlr [r31], #8` before `rtl` |
 
 #### Register file, in full
 
-All 32 registers, so none is left unaccounted for:
+All 32 integer registers and the 31 allocatable float registers, so nothing is
+left unaccounted for:
 
 | Registers | Role | QBE `Target` |
 | --------- | ---- | ------------ |
 | `r0` | return value, and clobbered by any call | in `ngpr`, in `rsave` |
 | `r1`–`r9` | scratch, caller-saved | in `ngpr`, in `rsave` |
-| `r10`–`r15` | arguments 1–6 | `argregs`, in `rsave` |
-| `r16`–`r28` | callee-saved (13) | in `ngpr`, not in `rsave` |
-| `r29` | data base — crt0 writes once, everything else reads | `rglob`, above `ngpr` |
-| `r30` | stdout port — crt0 writes once, everything else reads | `rglob`, above `ngpr` |
-| `r31` | stack pointer | `rglob`, above `ngpr` |
+| `r10`–`r15` | integer arguments 1–6 | `argregs`, in `rsave` |
+| `r16`–`r27` | callee-saved (12) | in `ngpr`, not in `rsave` |
+| `r28` | emitter integer scratch | in `rglob`, never allocated |
+| `r29` | data base — crt0 writes once, everything else reads | `rglob`, never allocated |
+| `r30` | stdout port — crt0 writes once, everything else reads | `rglob`, never allocated |
+| `r31` | stack pointer | `rglob`, never allocated |
+| `f0` | double return value | in `nfpr`, in `rsave` |
+| `f1`–`f9` | scratch, caller-saved | in `nfpr`, in `rsave` |
+| `f10`–`f15` | double arguments 1–6 | `argregs`, in `rsave` |
+| `f16`–`f30` | callee-saved (15) | in `nfpr`, not in `rsave` |
+| `f31` | emitter float scratch | outside the enum, never allocated |
 
-QBE allocates the contiguous range `gpr0 … gpr0+ngpr-1`, and `rv64` orders its
-enum exactly this way: caller-saved block, callee-saved block, then the
-globally-live block (`FP, SP, GP, TP, RA`) at the top, with `NGPR` spanning up to
-the last of them. Ending `ngpr` *below* the three fixed-purpose registers gets the
-same result with nothing left over: every register inside the range is allocatable,
-and `rsave` alone decides caller-saved against callee-saved. That is the invariant
-worth having, because a register sitting inside the range that must not be
-allocated is the one thing `rglob` exists to express — and `rglob` means "globally
-live", which only coincides with "do not allocate" by convention.
+QBE allocates contiguous ranges from `gpr0` and `fpr0`, and `rsave` alone decides
+caller-saved against callee-saved; `rglob` keeps `r28`–`r31` out of the integer
+allocator. QBE's register values are 1..63 (`Tmp0` = 64 is the first temporary),
+so 32 integer + 31 float registers exhaust the window: f31 keeps its hardware
+number as the emitter's float scratch instead of entering the allocator. The
+allocation is therefore `ngpr = 32`, `nfpr = 31`, and `nrsave = {16, 16}`.
 
 ```c
-.gpr0   = 0,
-.ngpr   = 29,                              /* r0..r28, all allocatable */
-.rglob  = BIT(R29) | BIT(R30) | BIT(R31),   /* descriptive: sp, data base, stdout */
-.nrglob = 3,
-.rsave  = artisa_rsave,   /* R0..R15, then -1 */
-.nrsave = {16, 0},        /* caller-save GPRs, FPRs */
+.gpr0   = R0,
+.ngpr   = NGPR,                            /* 32: r0..r31; r28-r31 via rglob */
+.fpr0   = F0,
+.nfpr   = NFPR,                            /* 31: f0..f30; f31 is scratch */
+.rglob  = BIT(R28) | BIT(R29) | BIT(R30) | BIT(R31),
+.nrglob = 4,
+.rsave  = artisa_rsave,                    /* R0..R15 then F0..F15, then -1 */
+.nrsave = {NGPS, NFPS},                    /* {16, 16} caller-save GPRs, FPRs */
 ```
 
 #### Consequences worth stating
@@ -233,19 +239,15 @@ through another register.
 - **The data base moved from `r28` to `r29`.** The spikes used `r28`; the ABI fixes
 it at `r29` so the allocatable range stays contiguous. Nothing else depends on the
 number.
-- **If isel needs a fixed scratch register** — constant materialisation beyond
-  19 bits, a frame offset past ±2,048 — take it from the top of the allocatable
-  range and lower `ngpr` to match; `rv64` reserves `T6`/`FT11` for exactly this.
-  Do *not* put a scratch in `rglob`: that means "holds a value for the whole
-  function", the opposite of a scratch's job.
+- **Scratch registers are not generic allocatable registers.** `r28` is in `rglob`
+  so the allocator leaves it alone; `f31` sits outside the enum and the 63-register
+  window. Both are used for constant materialisation, frame offsets and two-address
+  staging. Do *not* put a scratch in `rglob` without a reason like r28's: `rglob`
+  means "holds a value for the whole function", the opposite of a scratch's job.
 
-**Floating point landed later, on the f-bank `artvm` added.** It extends the
-same convention: doubles travel in `f10`–`f15` and return in `f0` (independently
-of the integer argument registers), `f0`–`f15` are caller-save, `f16`–`f30` are
-callee-save, and `f31` is the emitter's float scratch (outside QBE's 63-register
-window, which the 32 r-registers plus f0–f30 already exhaust). Only f64 exists,
-so cproc aliases C `float` to `double`. The details are in `QBE_README.md` §3.8
-and `CPROC_README.md` §5.
+Only f64 exists on the machine, so the backend accepts QBE `Kd` and rejects `Ks`
+by name; cproc's `floatisdouble` flag makes C `float` name `double`. The details
+are in `QBE_README.md` §3.8 and `CPROC_README.md` §5.
 
 Verified against QBE **`v1.3`** after checking the tree out at the tag: `all.h:47-54`
 declares `gpr0`, `ngpr`, `rglob`, `nrglob`, `rsave` and `nrsave[2]` exactly as used

@@ -6,7 +6,7 @@ end is appended to rather than rewritten. It replaces the two handoff files
 `QBE_README.md` and `CPROC_README.md`, and whose *state* is below.
 
 **Snapshot: 15-12-2026.** `qbe` `97a40cf`, `cproc` `80a1deb`,
-`artisa-c` `ae80461` (this commit adds the float work), working tree clean.
+`artisa-c` `c1f4630`, working tree clean.
 
 ## 1. What this is
 
@@ -175,4 +175,5 @@ for at `../artvm/target/release/artvm`. `make` reconfigures cproc only when
   and callee-saved f16–f30; negation lowers to a GP sign-bit xor. cproc aliases
   C `float` to `double` (`target.floatisdouble`) so it never emits QBE `s`.
   Added `qbe-tests/t_float`, `t_floatcall` (30/30) and `cproc-tests/float.c`
-  (6 C programs); updated the docs. Landed as `qbe 97a40cf`, `cproc 80a1deb`.
+  (6 C programs); updated the docs. Landed as `qbe 97a40cf`, `cproc 80a1deb`,
+  `artisa-c c1f4630`, with the docs refreshed to record the committed state.

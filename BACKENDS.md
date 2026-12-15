@@ -1,7 +1,9 @@
 # Backend-only routes: which existing C compiler can grow an ArtISA target?
 
-Status: survey, and the choice is made — **QBE + cproc**, see §7. Neither tree is
-patched yet; §8 is the next step.
+Status: survey, and the choice is made — **QBE + cproc**, now implemented in
+`artisa-c` (see `FUTURE.md`; the survey's 12-12-2026 facts are kept as the reason
+the stack was chosen). Neither tree was patched when this survey was written;
+§8 is the original next-step sketch.
 Pinned for the backend work: **QBE `v1.3`** (tag, checked out and built here) and
 **cproc `d1c53dd`**. cproc publishes no tags — `git tag` is empty, only branches —
 so its commit hash is the pin, which gives the same reproducibility.

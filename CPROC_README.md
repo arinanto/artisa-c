@@ -197,7 +197,7 @@ version churn. What keeps that cheap:
   reasonable patch to send to `~mcf/cproc` if it ever matters.
 - **`qbe.c` and `decl.c` are the warm files** in this tree (the codegen backend
   and the declaration machinery). Those are where a rebase is most likely to
-  hurt; the changes in them are 6 and 18 lines.
+  hurt; the changes there are 18 lines in `qbe.c` and 8 in `decl.c`.
 
 ## 8. Verifying
 

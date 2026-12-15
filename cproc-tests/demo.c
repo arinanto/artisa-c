@@ -2,7 +2,7 @@
  * routines that exist (putchar, puts, print_int), no stdio.  It is also the
  * shape that caught two comparison bugs -- a sieve, a switch on a computed
  * value, recursion, writable globals and a ROM string. */
-#include "artisa.h"
+#include "../runtime/artisa.h"
 
 /* writable globals: must survive in RAM across calls */
 int counter;

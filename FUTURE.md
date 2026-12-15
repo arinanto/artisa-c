@@ -181,7 +181,7 @@ for at `../artvm/target/release/artvm`. `make` reconfigures cproc only when
   (6 C programs); updated the docs. Landed as `qbe 97a40cf`, `cproc 80a1deb`,
   `artisa-c c1f4630`, with the docs refreshed to record the committed state.
 - **15-12-2026** — minimal `malloc`/`free` in `runtime/libc-min.asm`, declared in
-  `cproc-tests/artisa.h`: lazy in-RAM state just past `__data_end`, 16-byte
+  `runtime/artisa.h`: lazy in-RAM state just past `__data_end`, 16-byte
   aligned blocks, sorted first-fit free list with both-neighbour coalescing,
   heap capped 64 KiB below the stack at first allocation. Added
   `cproc-tests/malloc.c` and its `make check` case (7 C programs). Per-program

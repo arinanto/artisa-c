@@ -3,7 +3,7 @@
  *
  *   ok
  */
-#include "artisa.h"
+#include "../runtime/artisa.h"
 
 long slen(const char *s) {
 	long n = 0;

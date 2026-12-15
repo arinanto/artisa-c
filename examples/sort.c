@@ -1,5 +1,5 @@
 /* Arrays, pointers, loops and a function that mutates its argument. */
-#include "../cproc-tests/artisa.h"
+#include "../runtime/artisa.h"
 
 void sort(int *a, int n) {
 	int i, j, v;

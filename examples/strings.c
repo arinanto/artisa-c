@@ -1,5 +1,5 @@
 /* Writable char arrays in RAM, pointer arithmetic and in-place reversal. */
-#include "../cproc-tests/artisa.h"
+#include "../runtime/artisa.h"
 
 long slen(const char *s) {
 	long n;

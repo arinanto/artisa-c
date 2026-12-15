@@ -1,7 +1,7 @@
 # Examples
 
 Small. standalone C programs that run on ArtISA with the current toolchain.
-Each one includes `../cproc-tests/artisa.h` for the runtime declarations.
+Each one includes `../runtime/artisa.h` for the runtime declarations.
 
 ```sh
 ./examples/build.sh hello     # compile, link, run on the VM

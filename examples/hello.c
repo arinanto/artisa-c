@@ -1,5 +1,5 @@
 /* The smallest useful program: write strings and characters. */
-#include "../cproc-tests/artisa.h"
+#include "../runtime/artisa.h"
 
 int main(void) {
 	puts("hello from ArtISA");

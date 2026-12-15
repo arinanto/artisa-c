@@ -11,7 +11,7 @@
  *     0 1 0 0 0 0 1 1 1
  *     4000000000 125 250 375 2 19 0 1 4
  */
-#include "artisa.h"
+#include "../runtime/artisa.h"
 
 double g = 1.5;          /* writable global in RAM */
 static double sg = 2.25;

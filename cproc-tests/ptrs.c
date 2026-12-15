@@ -14,7 +14,7 @@
  *   ok
  *   5
  */
-#include "artisa.h"
+#include "../runtime/artisa.h"
 
 int g = 41;
 int *p = &g;

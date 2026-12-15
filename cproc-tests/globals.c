@@ -10,7 +10,7 @@
  *   42
  *   7
  */
-#include "artisa.h"
+#include "../runtime/artisa.h"
 
 int g = 7;
 int t;

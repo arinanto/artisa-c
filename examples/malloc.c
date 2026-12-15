@@ -1,5 +1,5 @@
 /* A heap-allocated array with malloc/free. */
-#include "../cproc-tests/artisa.h"
+#include "../runtime/artisa.h"
 
 int main(void) {
 	long *p;

@@ -6,7 +6,7 @@
  *
  *   hello, ROM
  */
-#include "artisa.h"
+#include "../runtime/artisa.h"
 
 int main(void) {
 	puts("hello, ROM");

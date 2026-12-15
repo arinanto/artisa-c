@@ -1,5 +1,5 @@
 /* Recursion and 64-bit integers. */
-#include "../cproc-tests/artisa.h"
+#include "../runtime/artisa.h"
 
 long fib(int n) {
 	if (n < 2)

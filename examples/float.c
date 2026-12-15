@@ -1,6 +1,6 @@
 /* Double-precision maths, printed as a scaled integer (the runtime has no
  * float formatter yet): hundredths of the average. */
-#include "../cproc-tests/artisa.h"
+#include "../runtime/artisa.h"
 
 int main(void) {
 	double a, b, avg;

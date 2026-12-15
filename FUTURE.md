@@ -35,10 +35,10 @@ and why, is in `QBE_README.md` and `CPROC_README.md`.
 | Static initialisers holding addresses (`int *p = &g`) | `cproc-tests/ptrs.c` |
 | Addresses anywhere in 64 MiB of ROM; far references | `qbe-tests/t_far` |
 | Up to 256 KiB of writable data, copied to `r29` by crt0 | `demo.c`, `globals.c` |
-| Runtime: `putchar`, `puts`, `print_int` | all `cproc-tests/` |
+| Runtime: `putchar`, `puts`, `print_int`, `malloc`, `free` | all `cproc-tests/` |
 
 `make check` = **30/30** `qbe-tests` (differential against the host `amd64_sysv`
-backend), **196/196** cproc frontend tests, and six C programs on the VM.
+backend), **196/196** cproc frontend tests, and seven C programs on the VM.
 `cproc-tests/demo.c` was additionally diffed against the same file built with
 the host `cc`, which is how its output is known to be right rather than merely
 present; `float.c` matches the host except `sizeof(float)` (8 here, 4 there),
@@ -53,7 +53,10 @@ Decisions already made, not to be re-litigated without a reason:
   writable in RAM (`r29` + offset, one contiguous blob copied by crt0).
 - Floating point is **f64 only**: the machine has no f32, so cproc aliases C
   `float` to `double` and the QBE backend rejects `Ks` by name.
-- stdio-style library work is deferred; the runtime is three routines.
+- stdio-style library work is deferred; the runtime is five routines (three
+  printing, `malloc`/`free`). The allocator lives in assembly because a C
+  runtime file would trip the multiple-TU label collision; it is C-callable
+  and per image, which is all a bare-metal VM needs.
 
 ## 3. What does not work, and how it fails
 
@@ -71,7 +74,7 @@ at a specific stage.
 | `common` / thread-local data | `die` in `artisa_emitdat` |
 | More than ~256 KiB of writable data | `#assert (__data_end - __data_start) < 262144` fails at assembly |
 | More than one translation unit | duplicate `.L` labels; `alink.sh` reports them and stops |
-| Anything in `<stdio.h>`, `<string.h>`, `<stdlib.h>` | not provided; a reference is an unresolved symbol at assembly |
+| Anything in `<stdio.h>`, `<string.h>`, `<stdlib.h>` (except `malloc`/`free` declared in `artisa.h`) | not provided; a reference is an unresolved symbol at assembly |
 | Image larger than 64 MiB of ROM | nothing checks it yet (`artvm`'s ruleset has no `#size`) |
 
 ## 4. Next, in order
@@ -82,11 +85,11 @@ at a specific stage.
    rename; then the concatenation step becomes a real link. *First because it
    blocks any program that is more than one file, and everything else here is
    easier to test once programs can be several files.*
-2. **Grow the runtime.** `strlen`, `memcpy`, `memset`, `strcmp`, `putstr` are a
-   few instructions each and are hand-written assembly. A float printer is the
-   other obvious gap now that the compiler has doubles. *Second because the C
-   subset is already capable of writing non-trivial programs, and the library is
-   the limiting factor: three integer-only functions.*
+2. **Grow the runtime.** `malloc`/`free` now exist (minimal first-fit free
+   list over RAM past `__data_end`, 16-byte aligned, coalescing). Still missing:
+   `strlen`, `memcpy`, `memset`, `strcmp`, `putstr`, and a float printer now that
+   the compiler has doubles. *Second because the C subset is already capable of
+   writing non-trivial programs, and the library is the limiting factor.*
 3. **Structs and unions by value.** `abi.c` argument/return lowering plus
    aggregate copies in `emit.c`. *Third because most real C uses them, and the
    work is contained in two files.*
@@ -177,3 +180,11 @@ for at `../artvm/target/release/artvm`. `make` reconfigures cproc only when
   Added `qbe-tests/t_float`, `t_floatcall` (30/30) and `cproc-tests/float.c`
   (6 C programs); updated the docs. Landed as `qbe 97a40cf`, `cproc 80a1deb`,
   `artisa-c c1f4630`, with the docs refreshed to record the committed state.
+- **15-12-2026** — minimal `malloc`/`free` in `runtime/libc-min.asm`, declared in
+  `cproc-tests/artisa.h`: lazy in-RAM state just past `__data_end`, 16-byte
+  aligned blocks, sorted first-fit free list with both-neighbour coalescing,
+  heap capped 64 KiB below the stack at first allocation. Added
+  `cproc-tests/malloc.c` and its `make check` case (7 C programs). Per-program
+  allocation is the intended model (one image per program, bare metal), so the
+  allocator stays in the always-linked assembly runtime rather than waiting on
+  multiple translation units.

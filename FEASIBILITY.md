@@ -125,9 +125,9 @@ runtime shrinks to three pieces:
 | ----- | -------- | -------- |
 | **crt0** | entry at image offset 0: set stdout port, set data base, zero `.bss`, call `main`, `hlt` | assembly (must be first, raw control) |
 | **compiler support** | constant loading, `__lt_s`/`__lt_u` if emitted as calls, shift count mask | assembly, emitted by the compiler |
-| **libc-min** | `putchar`, `puts`, `print_int`, `strlen`, `memcpy`, `memset`, `/` and `%` | C once the compiler can compile it; assembly for bootstrapping |
+| **libc-min** | `putchar`, `puts`, `print_int`, `malloc`, `free`, `strlen`, `memcpy`, `memset`, `/` and `%` | C once the compiler can compile it; assembly for bootstrapping (the landed set is assembly) |
 
-There is no `printf` (variadics), no `malloc` in v0, no `atoi`, no files. Input
+There is no `printf` (variadics), `malloc`/`free` landed as minimal assembly routines for v0, no `atoi`, no files. Input
 exists only through `artvm run -f PATH`, which the program reads as an MMIO
 device — a file API, not stdio.
 
@@ -377,7 +377,8 @@ buffers.
 
 **Out of v0 (each is a later milestone, not a redesign):** floats (later
 landed, see the f-bank note above), `struct`/`union`, `switch`, function
-pointers, variadics, the preprocessor, initialised aggregates, `malloc`, more
+pointers, variadics, the preprocessor, initialised aggregates, `malloc` (later
+landed as a runtime routine), more
 than six arguments, and `short`.
 
 `struct` is the most likely early addition. It is cheap *if* the compiler

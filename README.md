@@ -18,7 +18,7 @@ VM's own assembler.
 | `cproc/` | submodule — C frontend (`cproc-qbe`), emits QBE IL |
 | `qbe/` | submodule — code generator with an `artisa` backend, emits ArtISA asm |
 | `runtime/crt0.asm` | entry point: first word of the image, sets `r29` data base and `r30` stdout |
-| `runtime/libc-min.asm` | `putchar`, `puts`, `print_int` |
+| `runtime/libc-min.asm` | `putchar`, `puts`, `print_int`, `malloc`, `free` |
 | `alink.sh` | the "link" step: crt0 + compiled `.ql` + libc-min, one `#include`, duplicate-label check, `-r` to run |
 | `cproc-tests/` | end-to-end C programs, `build.sh NAME` |
 | `qbe-tests/` | QBE-level tests, differential against the host's amd64 backend |
@@ -87,6 +87,7 @@ What `make check` runs, in rising order of integration:
 | `./cproc-tests/build.sh ptrs` | pointers with static initialisers, into ROM and RAM |
 | `./cproc-tests/build.sh demo` | a sieve, recursion, a `switch`, a ROM string, globals |
 | `./cproc-tests/build.sh float` | `double` and aliased `float`: arithmetic, comparisons, conversions, globals, NaN and `-0.0` |
+| `./cproc-tests/build.sh malloc` | allocator: alignment, reuse, coalescing, `malloc(0)`/`free(0)` |
 
 `ARTVM` overrides the VM path, `QBE` and `CPROC` override the binaries.
 
@@ -95,7 +96,8 @@ What `make check` runs, in rising order of integration:
 Works today: `int`, `char`, `long`, `float`/`double`, pointers, arrays,
 functions up to six arguments, recursion, loops, branches, string literals and
 `const` data in ROM, mutable globals in RAM (initialised, zero-initialised and
-`static`), pointers with static initialisers, `putchar`, `puts`, `print_int`.
+`static`), pointers with static initialisers, `putchar`, `puts`, `print_int`,
+`malloc` and `free`.
 ArtISA's float bank is f64 only, so C `float` is an alias of `double` (both are
 8 bytes and every operation is a QBE `d`). ROM addresses are absolute and reach
 all 64 MiB, so a large image is a density question, not a limit.

@@ -55,6 +55,9 @@ check: all
 	@out=`./cproc-tests/build.sh float | tr '\n' '|'`; \
 	if [ "$$out" = "8 8 1|110 25 15 20 22 37|0 1 0 0 0 0 1 1 1|4000000000 125 250 375 2 19 0 1 4|" ]; then echo "PASS float.c"; \
 	else echo "FAIL float.c: got '$$out'"; exit 1; fi
+	@out=`./cproc-tests/build.sh malloc`; \
+	if [ "$$out" = "ok" ]; then echo "PASS malloc.c"; \
+	else echo "FAIL malloc.c: got '$$out'"; exit 1; fi
 
 clean:
 	cd $(QBE_DIR) && $(MAKE) clean

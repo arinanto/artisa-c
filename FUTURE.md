@@ -66,6 +66,7 @@ at a specific stage.
 | Gap | Fails how |
 | --- | --- |
 | Single precision (`Ks` / `%s`) in hand-written QBE IL | `die("artisa: single-precision floating point is not supported")`; C `float` is `double` |
+| 64×64→128-bit multiplication (`__int128` / multiply-high) | `cproc` rejects `__int128` at parse time; QBE IL has no high-half multiply op, and `qbe/artisa/emit.c`'s `Omul` discards `mul`'s second result (`rs2`/`r28`). The ISA itself has it (`mul rd, rs1, rs2`: low 64 in `rd`, high 64 in `rs2`), but C cannot request it, so 64-bit bignum code falls back to emulation or 32-bit limbs (`examples/rsa.c`) |
 | Structs/unions by value in arguments or returns | `die` in `abi.c` (`selpar`/`selret`) |
 | Passing more than 6 arguments | `die` in `abi.c` |
 | Variadics | `die` on `%…` vararg instructions |
@@ -79,29 +80,42 @@ at a specific stage.
 
 ## 4. Next, in order
 
-1. **Multiple translation units.** QBE numbers its local labels per input file
+1. **64×64→128-bit multiplication, so `rsa64.c` can use 64-bit limbs.**
+   ArtISA's `mul rd, rs1, rs2` already returns the low 64 bits in `rd` and the
+   high 64 bits in `rs2`; what is missing is a way to ask for both from C/QBE.
+   `cproc` does not parse `__int128`, and QBE IL has no multiply-high op, so
+   `emit.c` uses `r28` as the second-result sink and throws the high half away.
+   The smallest useful addition is a single-result multiply-high (a QBE op plus
+   a cproc builtin, or lowering `unsigned __int128` multiplication) that keeps
+   the existing 64-bit ABI; a full `__int128` type would also have to settle a
+   two-register argument/return layout. `examples/rsa.c` currently uses 32-bit
+   limbs and measured about 2.8× the assembly's instructions per Montgomery
+   multiplication; the hand-written `abn.impl` uses 64-bit limbs directly.
+   *Next because the ISA support already exists and this is the blocker for
+   `examples/rsa64.c`.*
+2. **Multiple translation units.** QBE numbers its local labels per input file
    (`.L1`, `.Lbb2` …), so two `.ql` files collide on the first branch. Either
    namespace them in the emitter (a per-TU prefix) or teach `alink.sh` to
-   rename; then the concatenation step becomes a real link. *First because it
-   blocks any program that is more than one file, and everything else here is
-   easier to test once programs can be several files.*
-2. **Grow the runtime.** `malloc`/`free` now exist (minimal first-fit free
+   rename; then the concatenation step becomes a real link. *Blocks any program
+   that is more than one file, and everything else here is easier to test once
+   programs can be several files.*
+3. **Grow the runtime.** `malloc`/`free` now exist (minimal first-fit free
    list over RAM past `__data_end`, 16-byte aligned, coalescing). Still missing:
    `strlen`, `memcpy`, `memset`, `strcmp`, `putstr`, and a float printer now that
-   the compiler has doubles. *Second because the C subset is already capable of
-   writing non-trivial programs, and the library is the limiting factor.*
-3. **Structs and unions by value.** `abi.c` argument/return lowering plus
-   aggregate copies in `emit.c`. *Third because most real C uses them, and the
-   work is contained in two files.*
-4. **Writable data past 256 KiB.** The `r29` offset is added with a 19-bit
+   the compiler has doubles. *The C subset is already capable of writing
+   non-trivial programs, and the library is the limiting factor.*
+4. **Structs and unions by value.** `abi.c` argument/return lowering plus
+   aggregate copies in `emit.c`. *Most real C uses them, and the work is
+   contained in two files.*
+5. **Writable data past 256 KiB.** The `r29` offset is added with a 19-bit
    immediate. Either a two-step add (`shli`/`addi` chain) or a documented cap;
    the `#assert` already makes the boundary explicit.
-5. **Compile real code and fix what breaks.** The highest-yield activity so
+6. **Compile real code and fix what breaks.** The highest-yield activity so
    far: writing one ordinary program (`demo.c`) found two comparison bugs the
    then-28-test differential suite could not, because it never used a
    comparison result as a value. Pick a small upstream C program, compile it,
    diff against the host.
-6. **Code density, if it ever matters.** `w` arithmetic is 3 words
+7. **Code density, if it ever matters.** `w` arithmetic is 3 words
    (mov + op + `sxtw`), an address is 3 words, a leaf function still pushes LR.
    All measurable now; none urgent.
 
@@ -188,3 +202,10 @@ for at `../artvm/target/release/artvm`. `make` reconfigures cproc only when
   allocation is the intended model (one image per program, bare metal), so the
   allocator stays in the always-linked assembly runtime rather than waiting on
   multiple translation units.
+- **15-12-2026** — added `examples/chacha20.c` and `examples/rsa.c`. Writing the
+  RSA port exposed the missing 64×64→128-bit multiply: ArtISA's `mul` has the
+  high half in `rs2`, but cproc has no `__int128` and QBE IL has no
+  multiply-high, so the C keygen uses 32-bit limbs (about 2.8× the assembly's
+  instructions per Montgomery multiplication). Recorded the gap in §3 and put
+  exposing the high half first in §4, so the next port can use 64-bit limbs in
+  `rsa64.c`.

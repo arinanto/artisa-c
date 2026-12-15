@@ -15,6 +15,17 @@ Each one includes `../runtime/artisa.h` for the runtime declarations.
 | `float.c` | `double` arithmetic and int casts | `3.75` |
 | `malloc.c` | `malloc`, `free`, heap array | `385` |
 | `strings.c` | writable `char` buffer, pointer walks | `latem erab` |
+| `chacha20.c` | 32-bit unsigned arithmetic, rotations, arrays, ROM tables | RFC 8439 §2.3.2 keystream and §2.4.2 ciphertext, 12 hex lines |
+| `rsa.c` | 32-bit-limb bignum, Montgomery multiplication, Miller-Rabin, sieve | RSA-2048 `PUBLIC`/`PRIVATE`/`STATS`; needs a larger budget |
+
+`rsa.c` generates a fresh random key and runs for billions of instructions, so
+it needs a larger budget than the default 1G:
+
+```sh
+./cproc/cproc -S -o /tmp/rsa.ql examples/rsa.c
+./alink.sh -o /tmp/rsa.asm /tmp/rsa.ql
+../artvm/target/release/artvm asm /tmp/rsa.asm --run -c 20000000000
+```
 
 ## What fits today
 
